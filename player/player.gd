@@ -10,7 +10,6 @@ const MANAGER_GUN_SCENE: PackedScene = preload(
 var rol: Statics.Role = Statics.Role.NONE
 var pistola: Node3D = null
 var pistola_externa: Node3D = null
-var nombre_rol: String = ""
 var nombre_personaje: String = ""
 var marcado: bool = false
 @export var duracion_marca: float = 15.0
@@ -251,9 +250,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func setup(player_data: Statics.PlayerData) -> void:
 	rol = player_data.role
-	nombre_rol = Statics.get_role_name(rol)
-	nombre_personaje = nombre_rol
-	label_3d.text = nombre_rol
+	nombre_personaje = player_data.name
+	label_3d.text = nombre_personaje
 	set_multiplayer_authority(player_data.id, true)
 	camera_3d.current = is_multiplayer_authority()
 	role_label.text = ""
@@ -495,7 +493,7 @@ func aplicar_marca_local(segundos: float) -> void:
 	var primera_vez: bool = not marcado
 	marcado = true
 	tiempo_marca_local = segundos
-	label_3d.text = nombre_rol + "\nMARCADO"
+	label_3d.text = nombre_personaje + "\nMARCADO"
 	label_3d.modulate = Color(1.0, 0.15, 0.15)
 	if primera_vez:
 		var resaltado: StandardMaterial3D = StandardMaterial3D.new()
@@ -537,7 +535,7 @@ func quitar_marca_local() -> void:
 		return
 	marcado = false
 	tiempo_marca_local = 0.0
-	label_3d.text = nombre_rol
+	label_3d.text = nombre_personaje
 	label_3d.modulate = Color.WHITE
 	mesh.material_overlay = null
 	if is_multiplayer_authority():
