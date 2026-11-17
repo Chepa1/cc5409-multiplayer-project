@@ -1,25 +1,31 @@
 extends Node3D
 
+const RESULT_SCENE: PackedScene = preload("res://VictoryScene.tscn")
+
 @export var player_scene: PackedScene
 @onready var spawn_points: Node3D = $SpawnPoints
 @onready var players: Node3D = $Players
-@onready var shovel: Node3D = $ShovelPalette
+@onready var shovel: ShovelPalette = $ShovelPalette
 @onready var shovel_respawn_points: Node3D = $ShovelRespawnPoints
 @onready var shovel_timer: Timer = $ShovelRespawnPoints/Timer
 
 var _shovel_points: Array[Marker3D] = []
 var _current_shovel_point: int = 0
+var _match_finished: bool = false
 
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
 	for i: int in Game.instance.players.size():
 		var player_data: Statics.PlayerData = Game.instance.players[i]
-		var player_inst = player_scene.instantiate()
+		var player_inst: Player = player_scene.instantiate() as Player
 		player_inst.name = str(player_data.id)
 		players.add_child(player_inst)
 		player_inst.setup(player_data)
 		player_inst.global_position = spawn_points.get_child(i).global_position
+		if multiplayer.is_server() and player_data.role == Statics.Role.EMPLOYEE:
+			player_inst.player_marked.connect(_check_manager_win, CONNECT_DEFERRED)
+	shovel.employee_objective_completed.connect(_finish_match.bind(Statics.Role.EMPLOYEE))
 	_setup_shovel_respawn()
 
 
@@ -55,8 +61,43 @@ func _move_shovel_to(index: int) -> void:
 		return
 	_current_shovel_point = index
 	shovel.global_position = _shovel_points[index].global_position
+	shovel.reset_progress()
 
 
-# Called every frame. 'delta' is the elapsed time since the previous frame.
-func _process(delta: float) -> void:
-	pass
+func _check_manager_win() -> void:
+	var has_employee: bool = false
+	for child: Node in players.get_children():
+		var player: Player = child as Player
+		if player == null or player.rol != Statics.Role.EMPLOYEE:
+			continue
+		has_employee = true
+		if not player.marcado:
+			return
+	if has_employee:
+		_finish_match(Statics.Role.MANAGER)
+
+
+func _finish_match(winner: Statics.Role) -> void:
+	if multiplayer.is_server() and not _match_finished:
+		_show_match_result.rpc(winner)
+
+
+@rpc("authority", "call_local", "reliable")
+func _show_match_result(winner: Statics.Role) -> void:
+	if _match_finished:
+		return
+	_match_finished = true
+	shovel_timer.stop()
+	Game.instance.match_winner = winner
+	_show_result_overlay.call_deferred()
+
+
+func _show_result_overlay() -> void:
+	# Keep network nodes available while peers receive the end of the match.
+	process_mode = Node.PROCESS_MODE_DISABLED
+	var overlay := CanvasLayer.new()
+	overlay.name = "MatchResult"
+	overlay.layer = 20
+	overlay.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(overlay)
+	overlay.add_child(RESULT_SCENE.instantiate())

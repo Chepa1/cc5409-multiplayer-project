@@ -62,7 +62,8 @@ func _handle_peer_disconnected(id: int) -> void:
 		return
 	
 	if return_to_lobby_on_player_disconnect and \
-		get_tree().current_scene is not LobbyWaitingScreen:
+		get_tree().current_scene is not LobbyWaitingScreen and \
+		Game.instance.match_winner == Statics.Role.NONE:
 		go_to_lobby()
 	
 	Game.instance.remove_player(id)
@@ -74,6 +75,8 @@ func _handle_server_disconnected() -> void:
 	
 	if _skip_server_disconnect_action:
 		_skip_server_disconnect_action = false
+		return
+	if Game.instance.match_winner != Statics.Role.NONE:
 		return
 	
 	get_tree().paused = true
@@ -126,6 +129,7 @@ func reset() -> void:
 	multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	Game.instance.players = []
+	Game.instance.match_winner = Statics.Role.NONE
 	Game.instance.random_manager = true
 	Game.instance.selected_manager_id = 0
 	Debug.reset_window_title()

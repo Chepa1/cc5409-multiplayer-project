@@ -16,6 +16,7 @@ static var instance: Game
 @export var main_scene: PackedScene
 
 var players: Array[Statics.PlayerData] = []
+var match_winner: Statics.Role = Statics.Role.NONE
 var random_manager: bool = true
 var selected_manager_id: int = 0
 var change_window_scale : bool = true :

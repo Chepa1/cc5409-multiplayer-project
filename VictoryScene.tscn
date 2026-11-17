@@ -9,28 +9,42 @@ font_size = 120
 
 [node name="Node2D" type="Control" unique_id=1329497443]
 layout_mode = 3
-anchors_preset = 0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 script = ExtResource("1_h4lgw")
 
 [node name="ColorRect" type="ColorRect" parent="." unique_id=1297765997]
-layout_mode = 0
-offset_right = 1282.0
-offset_bottom = 717.0
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 color = Color(0.98793405, 0.8703209, 0.63901526, 1)
 
 [node name="Label" type="Label" parent="." unique_id=1985509884]
-layout_mode = 0
-offset_left = 446.0
-offset_top = 281.0
-offset_right = 888.0
-offset_bottom = 428.0
-text = "VICTORIA"
+layout_mode = 1
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_top = -107.0
+offset_bottom = 40.0
+text = "¡Ganaste!"
 label_settings = SubResource("LabelSettings_g4v7s")
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="Button" type="Button" parent="." unique_id=554743875]
-layout_mode = 0
-offset_left = 518.0
-offset_top = 430.0
-offset_right = 814.0
-offset_bottom = 493.0
+layout_mode = 1
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -148.0
+offset_top = 60.0
+offset_right = 148.0
+offset_bottom = 123.0
 text = "Volver al Menú"

@@ -49,8 +49,7 @@ transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0060424805, 0.091918945, 0)
 shape = SubResource("BoxShape3D_7r25k")
 
-[node name="InteractionArea" parent="." unique_id=1856049996 node_paths=PackedStringArray("label") instance=ExtResource("4_itcrb")]
-label = NodePath("Label3D")
+[node name="InteractionArea" parent="." unique_id=1856049996 instance=ExtResource("4_itcrb")]
 
 [node name="Label3D" type="Label3D" parent="InteractionArea" unique_id=1317476645]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.342021, 0.01690352)
