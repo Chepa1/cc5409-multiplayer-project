@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://ybrmjvyhgltl" path="res://player/player.gd" id="1_oul6g"]
 [ext_resource type="PackedScene" uid="uid://dtb1skmkrurio" path="res://input_synchronizer.tscn" id="2_rkbax"]
+[ext_resource type="AudioStream" path="res://assets/audio/stamina_alarm.wav" id="3_alarm"]
 
 [sub_resource type="CapsuleMesh" id="CapsuleMesh_u5bk5"]
 radius = 0.4
@@ -13,6 +14,20 @@ height = 1.6
 
 [sub_resource type="BoxMesh" id="BoxMesh_u5bk5"]
 size = Vector3(0.07363281, 0.10820312, 0.13544922)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_stamina_background"]
+bg_color = Color(0.05, 0.08, 0.09, 0.92)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_left = 4
+corner_radius_bottom_right = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_stamina_fill"]
+bg_color = Color(0.53, 0.87, 0.67, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_left = 4
+corner_radius_bottom_right = 4
 
 [node name="Player" type="CharacterBody3D" unique_id=1596243814]
 script = ExtResource("1_oul6g")
@@ -64,3 +79,34 @@ autowrap_mode = 2
 [node name="RoleNoticeTimer" type="Timer" parent="." unique_id=1450938628]
 wait_time = 12.0
 one_shot = true
+
+[node name="StaminaHUD" type="CanvasLayer" parent="."]
+visible = false
+
+[node name="Title" type="Label" parent="StaminaHUD"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 176.0
+offset_bottom = 37.0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 16
+text = "Concentración"
+
+[node name="Bar" type="ProgressBar" parent="StaminaHUD"]
+offset_left = 16.0
+offset_top = 42.0
+offset_right = 176.0
+offset_bottom = 54.0
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_stamina_background")
+theme_override_styles/fill = SubResource("StyleBoxFlat_stamina_fill")
+value = 100.0
+show_percentage = false
+
+[node name="StaminaAlarm" type="AudioStreamPlayer3D" parent="."]
+position = Vector3(0, 0.55, 0)
+stream = ExtResource("3_alarm")
+unit_size = 12.0
+max_distance = 65.0

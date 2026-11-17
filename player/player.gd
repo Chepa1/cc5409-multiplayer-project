@@ -6,6 +6,9 @@ signal player_marked
 const MANAGER_GUN_SCENE: PackedScene = preload(
 	"res://scenes/gun.tscn"
 )
+const STAMINA_SYNC_INTERVAL: float = 0.15
+const STAMINA_REENTRY_MINIMUM: float = 0.25
+const STAMINA_EXIT_RETRY_INTERVAL: float = 0.25
 
 var rol: Statics.Role = Statics.Role.NONE
 var pistola: Node3D = null
@@ -31,6 +34,8 @@ signal sit_state_changed
 @export var sit_visual_offset: float = 0.45
 @export var sit_head_offset: float = 0.45
 @export var stand_offset: float = 1.2
+@export_range(0.1, 120.0, 0.1) var seated_stamina_seconds: float = 10.0
+@export_range(0.1, 120.0, 0.1) var stamina_recharge_seconds: float = 6.0
 @onready var role_notice_timer: Timer = $RoleNoticeTimer
 @onready var role_hud: CanvasLayer = $RoleHUD
 @onready var role_label: Label = $RoleHUD/RoleLabel
@@ -41,6 +46,15 @@ signal sit_state_changed
 @onready var sync_timer: Timer = $SyncTimer
 @onready var mesh: MeshInstance3D = $MeshInstance3D
 @onready var collision: CollisionShape3D = $CollisionShape3D
+@onready var stamina_hud: CanvasLayer = $StaminaHUD
+@onready var stamina_bar: ProgressBar = $StaminaHUD/Bar
+@onready var stamina_alarm: AudioStreamPlayer3D = $StaminaAlarm
+
+var _stamina: float = 1.0
+var _stamina_exhausted: bool = false
+var _stamina_sync_remaining: float = 0.0
+var _last_stamina_sent: float = 1.0
+var _stamina_exit_retry: float = 0.0
 
 var sentado: bool = false
 var available_sit_points: Array[Marker3D] = []
@@ -129,6 +143,8 @@ func silla_cercana() -> Marker3D:
 	return silla_mas_cercana
 
 func buscar_silla() -> void:
+	if rol == Statics.Role.EMPLOYEE and _stamina_exhausted:
+		return
 	var silla: Marker3D = silla_cercana()
 	if silla != null:
 		sentarse.rpc(silla.global_position, silla.global_rotation.y)
@@ -254,6 +270,7 @@ func setup(player_data: Statics.PlayerData) -> void:
 	label_3d.text = nombre_personaje
 	set_multiplayer_authority(player_data.id, true)
 	camera_3d.current = is_multiplayer_authority()
+	stamina_hud.visible = is_multiplayer_authority() and rol == Statics.Role.EMPLOYEE
 	role_label.text = ""
 	match player_data.role:
 		Statics.Role.EMPLOYEE:
@@ -274,6 +291,14 @@ func test() -> void:
 	Debug.log("meh")
 
 func _physics_process(delta: float) -> void:
+	if rol == Statics.Role.EMPLOYEE:
+		if multiplayer.is_server():
+			_update_stamina_on_server(delta)
+		if sentado and _stamina_exhausted and is_multiplayer_authority():
+			_stamina_exit_retry -= delta
+			if _stamina_exit_retry <= 0.0:
+				_stamina_exit_retry = STAMINA_EXIT_RETRY_INTERVAL
+				intentar_levantarse()
 	if sentado:
 		velocity = Vector3.ZERO
 		return
@@ -296,6 +321,60 @@ func _physics_process(delta: float) -> void:
 	velocity.x = result.x
 	velocity.z = result.y
 	move_and_slide()
+
+
+func _update_stamina_on_server(delta: float) -> void:
+	if sentado:
+		_stamina = move_toward(_stamina, 0.0, delta / seated_stamina_seconds)
+		if _stamina == 0.0 and not _stamina_exhausted:
+			_stamina_exhausted = true
+			_start_stamina_alarm()
+			if not multiplayer.get_peers().is_empty():
+				_receive_stamina_alarm.rpc()
+	else:
+		_stamina = move_toward(_stamina, 1.0, delta / stamina_recharge_seconds)
+		if _stamina >= STAMINA_REENTRY_MINIMUM:
+			_stamina_exhausted = false
+	if is_multiplayer_authority():
+		_update_stamina_bar()
+		return
+	_stamina_sync_remaining -= delta
+	if _stamina_sync_remaining <= 0.0 and _stamina != _last_stamina_sent \
+		and multiplayer.get_peers().has(get_multiplayer_authority()):
+		_stamina_sync_remaining = STAMINA_SYNC_INTERVAL
+		_last_stamina_sent = _stamina
+		_receive_stamina.rpc_id(get_multiplayer_authority(), _stamina, _stamina_exhausted)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _receive_stamina(fraction: float, exhausted: bool) -> void:
+	if multiplayer.get_remote_sender_id() != 1 or not is_multiplayer_authority():
+		return
+	_stamina = fraction
+	_stamina_exhausted = exhausted
+	_update_stamina_bar()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _receive_stamina_alarm() -> void:
+	if multiplayer.get_remote_sender_id() != 1 or rol != Statics.Role.EMPLOYEE:
+		return
+	if is_multiplayer_authority():
+		_stamina = 0.0
+		_stamina_exhausted = true
+		_update_stamina_bar()
+	_start_stamina_alarm()
+
+
+func _start_stamina_alarm() -> void:
+	_stamina_exit_retry = 0.0
+	stamina_alarm.play()
+
+
+func _update_stamina_bar() -> void:
+	stamina_bar.value = _stamina * stamina_bar.max_value
+	stamina_bar.self_modulate = Color(1.0, 0.58, 0.46) if _stamina_exhausted else Color.WHITE
+
 
 func on_sync_timeout() -> void:
 	_sync.rpc(global_position, velocity)
