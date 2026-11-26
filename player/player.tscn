@@ -137,6 +137,15 @@ mesh = SubResource("Mesh_alarm")
 [node name="DismissalHUD" type="CanvasLayer" parent="."]
 layer = 21
 
+[node name="RoleAmmoHUD" type="CanvasLayer" parent="."]
+
+[node name="Counter" type="Label" parent="RoleAmmoHUD"]
+visible = false
+offset_left = 16.0
+offset_top = 16.0
+mouse_filter = 2
+theme_override_constants/outline_size = 4
+
 [node name="Feed" type="VBoxContainer" parent="DismissalHUD"]
 anchor_left = 1.0
 anchor_right = 1.0

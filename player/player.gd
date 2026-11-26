@@ -20,6 +20,8 @@ var tiempo_marca_local: float = 0.0
 var temporizador_marca: Timer
 var ultimo_disparo_ms: int = -100000
 var ultimo_efecto_ms: int = -100000
+var cartas_restantes: int = 3
+@onready var contador_cartas: Label = $RoleAmmoHUD/Counter
 
 @export var alcance_pistola: float = 30.0
 @export var tiempo_entre_disparos: float = 0.5
@@ -274,6 +276,8 @@ func setup(player_data: Statics.PlayerData) -> void:
 	set_multiplayer_authority(player_data.id, true)
 	camera_3d.current = is_multiplayer_authority()
 	stamina_hud.visible = is_multiplayer_authority() and rol == Statics.Role.EMPLOYEE
+	contador_cartas.visible = is_multiplayer_authority() and rol == Statics.Role.MANAGER
+	contador_cartas.text = "Cartas de despido: %d" % cartas_restantes
 	role_label.text = ""
 	match player_data.role:
 		Statics.Role.EMPLOYEE:
@@ -416,7 +420,7 @@ func configurar_pistola() -> void:
 func disparar_manager() -> void:
 	if not is_multiplayer_authority():
 		return
-	if rol != Statics.Role.MANAGER or pistola == null:
+	if rol != Statics.Role.MANAGER or pistola == null or cartas_restantes == 0:
 		return
 	var ahora: int = Time.get_ticks_msec()
 	if ahora - ultimo_efecto_ms < int(tiempo_entre_disparos * 1000.0):
@@ -425,23 +429,21 @@ func disparar_manager() -> void:
 
 	var origen: Vector3 = camera_3d.global_position
 	var direccion: Vector3 = -camera_3d.global_basis.z
-	var destino: Vector3 = origen + direccion * alcance_pistola
-
-	# Trayectoria visual local, con la primera colisión del escenario.
-	var parametros: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
-		origen, destino, 0xFFFFFFFF, [get_rid()]
-	)
-	var choque: Dictionary = get_world_3d().direct_space_state.intersect_ray(parametros)
-	if not choque.is_empty():
-		destino = choque["position"]
-
-	# La autoridad distribuye la bala visual a todos los peers.
-	mostrar_proyectil.rpc(origen, destino)
-	# El servidor resuelve el impacto de forma independiente.
 	pedir_disparo(origen, direccion)
 
 
-@rpc("authority", "call_local", "reliable")
+@rpc("any_peer", "call_remote", "reliable")
+func recibir_disparo(origen: Vector3, destino: Vector3, restantes: int) -> void:
+	if multiplayer.get_remote_sender_id() == 1:
+		aplicar_disparo(origen, destino, restantes)
+
+
+func aplicar_disparo(origen: Vector3, destino: Vector3, restantes: int) -> void:
+	cartas_restantes = restantes
+	contador_cartas.text = "Cartas de despido: %d" % cartas_restantes
+	mostrar_proyectil(origen, destino)
+
+
 func mostrar_proyectil(origen: Vector3, destino: Vector3) -> void:
 	if not origen.is_finite() or not destino.is_finite():
 		return
@@ -523,6 +525,8 @@ func validar_disparo(
 	if origen.distance_to(head.global_position) > 2.0:
 		return
 
+	if cartas_restantes <= 0:
+		return
 	ultimo_disparo_ms = ahora
 
 	var consulta: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
@@ -535,6 +539,10 @@ func validar_disparo(
 	var impacto: Dictionary = get_world_3d().direct_space_state.intersect_ray(
 		consulta
 	)
+	var destino: Vector3 = impacto.get("position", consulta.to)
+	var restantes: int = cartas_restantes - 1
+	aplicar_disparo(origen, destino, restantes)
+	recibir_disparo.rpc(origen, destino, restantes)
 
 	if impacto.is_empty():
 		print("Disparo sin impacto")
