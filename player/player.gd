@@ -49,6 +49,7 @@ signal sit_state_changed
 @onready var stamina_hud: CanvasLayer = $StaminaHUD
 @onready var stamina_bar: ProgressBar = $StaminaHUD/Bar
 @onready var stamina_alarm: AudioStreamPlayer3D = $StaminaAlarm
+@onready var alarm_beacon: OmniLight3D = $AlarmBeacon
 
 var _stamina: float = 1.0
 var _stamina_exhausted: bool = false
@@ -387,6 +388,7 @@ func _sync(pos: Vector3, vel: Vector3) -> void:
 	velocity = velocity.lerp(vel, 0.5)
 
 func _process(delta: float) -> void:
+	alarm_beacon.visible = stamina_alarm.playing and fmod(stamina_alarm.get_playback_position(), 0.5) < 0.25
 	if not is_multiplayer_authority():
 		head.rotation.y = input_synchronizer.head_rotation
 	if is_multiplayer_authority() and rol == Statics.Role.EMPLOYEE and marcado:
