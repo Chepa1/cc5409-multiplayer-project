@@ -268,6 +268,8 @@ func setup(player_data: Statics.PlayerData) -> void:
 	rol = player_data.role
 	nombre_personaje = player_data.name
 	label_3d.text = nombre_personaje
+	var viewer: Statics.PlayerData = Game.instance.get_current_player()
+	label_3d.visible = viewer == null or viewer.role != Statics.Role.MANAGER
 	set_multiplayer_authority(player_data.id, true)
 	camera_3d.current = is_multiplayer_authority()
 	stamina_hud.visible = is_multiplayer_authority() and rol == Statics.Role.EMPLOYEE
@@ -543,7 +545,24 @@ func validar_disparo(
 		return
 
 	# Cada impacto renueva la marca durante 15 segundos.
+	_show_dismissal(empleado.nombre_personaje)
+	_receive_dismissal.rpc(empleado.nombre_personaje)
 	empleado.activar_marca_servidor()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _receive_dismissal(employee_name: String) -> void:
+	if multiplayer.get_remote_sender_id() == 1:
+		_show_dismissal(employee_name)
+
+
+func _show_dismissal(employee_name: String) -> void:
+	var notice := Label.new()
+	notice.text = "¡%s ha sido despedido!" % employee_name
+	notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	notice.add_theme_constant_override("outline_size", 4)
+	$DismissalHUD/Feed.add_child(notice)
+	get_tree().create_timer(4.0).timeout.connect(notice.queue_free)
 
 
 # Permite encontrar el Player aunque el collider sea un nodo hijo.

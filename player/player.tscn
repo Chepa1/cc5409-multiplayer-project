@@ -110,3 +110,15 @@ position = Vector3(0, 0.55, 0)
 stream = ExtResource("3_alarm")
 unit_size = 12.0
 max_distance = 65.0
+
+[node name="DismissalHUD" type="CanvasLayer" parent="."]
+layer = 21
+
+[node name="Feed" type="VBoxContainer" parent="DismissalHUD"]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -360.0
+offset_top = 16.0
+offset_right = -16.0
+grow_horizontal = 0
+mouse_filter = 2
