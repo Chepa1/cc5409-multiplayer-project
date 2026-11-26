@@ -543,7 +543,7 @@ func validar_disparo(
 	var objetivo: Object = impacto["collider"]
 
 	var empleado: Player = obtener_empleado_impactado(objetivo)
-	if empleado == null or empleado.rol != Statics.Role.EMPLOYEE:
+	if empleado == null or empleado.rol != Statics.Role.EMPLOYEE or empleado.sentado:
 		return
 
 	# Cada impacto renueva la marca durante 15 segundos.
