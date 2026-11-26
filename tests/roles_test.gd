@@ -92,7 +92,7 @@ func _check_role_hud() -> void:
 	check(not local_player.role_hud.visible, "Unassigned players do not show a misleading role")
 	local_data.role = Statics.Role.EMPLOYEE
 	local_player.setup(local_data)
-	check(local_player.role_notice_timer.wait_time == 12.0, "Role notice lasts 12 seconds")
+	check(local_player.role_notice_timer.wait_time == 3.0, "Role notice lasts 3 seconds")
 	# Exercise the real timeout quickly, without running movement or network sync.
 	local_player.set_physics_process(false)
 	remote_player.set_physics_process(false)
