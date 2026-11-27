@@ -6,6 +6,12 @@ signal player_marked
 const MANAGER_GUN_SCENE: PackedScene = preload(
 	"res://scenes/gun.tscn"
 )
+const EMPLOYEE_MODEL_SCENES: Array[PackedScene] = [
+	preload("res://empleado.tscn"),
+	preload("res://empleada.tscn"),
+]
+const SUPERVISOR_MODEL_SCENE: PackedScene = preload("res://supervisor.tscn")
+const CHARACTER_MODEL_SCALE: float = 0.55
 const STAMINA_SYNC_INTERVAL: float = 0.15
 const STAMINA_REENTRY_MINIMUM: float = 0.25
 const STAMINA_EXIT_RETRY_INTERVAL: float = 0.25
@@ -43,6 +49,8 @@ signal sit_state_changed
 @onready var role_label: Label = $RoleHUD/RoleLabel
 @onready var head: Node3D = $Head
 @onready var camera_3d: Camera3D = $Head/Camera3D
+@onready var nose: MeshInstance3D = $Head/Nose
+@onready var visual_root: Node3D = $VisualRoot
 @onready var label_3d: Label3D = $Label3D
 @onready var input_synchronizer: InputSynchronizer = $InputSynchronizer
 @onready var sync_timer: Timer = $SyncTimer
@@ -52,6 +60,7 @@ signal sit_state_changed
 @onready var stamina_bar: ProgressBar = $StaminaHUD/Bar
 @onready var stamina_alarm: AudioStreamPlayer3D = $StaminaAlarm
 @onready var alarm_beacon: OmniLight3D = $AlarmBeacon
+@onready var aim_hud: CanvasLayer = $AimHUD
 
 var _stamina: float = 1.0
 var _stamina_exhausted: bool = false
@@ -72,6 +81,8 @@ var collision_scale_original: Vector3
 var collision_position_original: Vector3
 var head_position_original: Vector3
 var label_position_original: Vector3
+var visual_scale_original: Vector3
+var visual_position_original: Vector3
 
 func _ready() -> void:
 	sync_timer.timeout.connect(on_sync_timeout)
@@ -88,6 +99,8 @@ func _ready() -> void:
 	collision_position_original = collision.position
 	head_position_original = head.position
 	label_position_original = label_3d.position
+	visual_scale_original = visual_root.scale
+	visual_position_original = visual_root.position
 	configurar_boton_disparo()
 
 
@@ -167,6 +180,9 @@ func sentarse(posicion_silla: Vector3, rotacion_silla: float) -> void:
 	) * stand_offset
 	head.rotation.y = rotacion_silla - global_rotation.y
 	input_synchronizer.head_rotation = head.rotation.y
+	visual_root.scale = visual_scale_original
+	visual_root.scale.y *= sit_height_scale
+	visual_root.position = visual_position_original
 	mesh.scale = mesh_scale_original
 	mesh.position = mesh_position_original
 	collision.scale = collision_scale_original
@@ -237,6 +253,8 @@ func levantarse(posicion_segura: Vector3) -> void:
 	sit_state_changed.emit()
 	mesh.scale = mesh_scale_original
 	mesh.position = mesh_position_original
+	visual_root.scale = visual_scale_original
+	visual_root.position = visual_position_original
 	collision.scale = collision_scale_original
 	collision.position = collision_position_original
 	head.position = head_position_original
@@ -274,6 +292,7 @@ func setup(player_data: Statics.PlayerData) -> void:
 	var viewer: Statics.PlayerData = Game.instance.get_current_player()
 	label_3d.visible = viewer == null or viewer.role != Statics.Role.MANAGER
 	set_multiplayer_authority(player_data.id, true)
+	configurar_modelo_personaje(player_data)
 	camera_3d.current = is_multiplayer_authority()
 	stamina_hud.visible = is_multiplayer_authority() and rol == Statics.Role.EMPLOYEE
 	contador_cartas.visible = is_multiplayer_authority() and rol == Statics.Role.MANAGER
@@ -292,6 +311,84 @@ func setup(player_data: Statics.PlayerData) -> void:
 		configurar_pistola()
 	if is_multiplayer_authority():
 		sync_timer.start()
+
+
+func configurar_modelo_personaje(player_data: Statics.PlayerData) -> void:
+	for modelo_anterior: Node in visual_root.get_children():
+		modelo_anterior.free()
+
+	var escena_modelo: PackedScene
+	var nombre_modelo: String
+	match player_data.role:
+		Statics.Role.EMPLOYEE:
+			var posicion_actual: int = (
+				player_data.index if player_data.index >= 0 else player_data.id
+			)
+			var indice_modelo: int = 0
+			for otro_jugador: Statics.PlayerData in Game.instance.players:
+				if otro_jugador.role != Statics.Role.EMPLOYEE:
+					continue
+				var otra_posicion: int = (
+					otro_jugador.index if otro_jugador.index >= 0 else otro_jugador.id
+				)
+				if otra_posicion < posicion_actual:
+					indice_modelo += 1
+			escena_modelo = EMPLOYEE_MODEL_SCENES[
+				indice_modelo % EMPLOYEE_MODEL_SCENES.size()
+			]
+			nombre_modelo = "Empleado"
+		Statics.Role.MANAGER:
+			escena_modelo = SUPERVISOR_MODEL_SCENE
+			nombre_modelo = "Supervisor"
+		_:
+			visual_root.visible = false
+			mesh.visible = true
+			nose.visible = true
+			return
+
+	var instancia: Node3D = escena_modelo.instantiate() as Node3D
+	if instancia == null:
+		push_error("La escena del personaje debe tener un nodo raíz Node3D")
+		return
+
+	var jugador_modelo: CharacterBody3D = (
+		instancia.get_node_or_null("player") as CharacterBody3D
+	)
+	if jugador_modelo == null:
+		push_error("La escena del personaje necesita un nodo player CharacterBody3D")
+		instancia.free()
+		return
+
+	var modelo: Node3D = jugador_modelo.get_node_or_null(nombre_modelo) as Node3D
+	if modelo == null:
+		push_error("No se encontró el nodo visual %s en la escena del personaje" % nombre_modelo)
+		instancia.free()
+		return
+
+	jugador_modelo.collision_layer = 0
+	jugador_modelo.collision_mask = 0
+	for nodo: Node in jugador_modelo.get_children():
+		if nodo == modelo:
+			continue
+		if nodo is VisualInstance3D:
+			(nodo as VisualInstance3D).visible = false
+		elif nodo is CollisionShape3D:
+			(nodo as CollisionShape3D).disabled = true
+		elif nodo is Camera3D:
+			(nodo as Camera3D).current = false
+
+	for nodo_raiz: Node in instancia.get_children():
+		if nodo_raiz is VisualInstance3D:
+			(nodo_raiz as VisualInstance3D).visible = false
+
+	visual_root.add_child(instancia)
+	visual_root.scale = Vector3.ONE * CHARACTER_MODEL_SCALE
+	visual_root.visible = not is_multiplayer_authority()
+	visual_scale_original = visual_root.scale
+	visual_position_original = visual_root.position
+	mesh.visible = false
+	nose.visible = false
+
 
 @rpc("authority", "call_local", "unreliable_ordered")
 func test() -> void:
@@ -393,6 +490,11 @@ func _sync(pos: Vector3, vel: Vector3) -> void:
 
 func _process(delta: float) -> void:
 	alarm_beacon.visible = stamina_alarm.playing and fmod(stamina_alarm.get_playback_position(), 0.5) < 0.25
+	aim_hud.visible = (
+		is_multiplayer_authority()
+		and rol == Statics.Role.MANAGER
+		and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	)
 	if not is_multiplayer_authority():
 		head.rotation.y = input_synchronizer.head_rotation
 	if is_multiplayer_authority() and rol == Statics.Role.EMPLOYEE and marcado:
@@ -608,7 +710,7 @@ func aplicar_marca_local(segundos: float) -> void:
 		resaltado.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		resaltado.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		resaltado.albedo_color = Color(1.0, 0.05, 0.05, 0.55)
-		mesh.material_overlay = resaltado
+		_set_character_overlay(resaltado)
 		player_marked.emit()
 	if is_multiplayer_authority():
 		role_notice_timer.stop()
@@ -645,7 +747,19 @@ func quitar_marca_local() -> void:
 	tiempo_marca_local = 0.0
 	label_3d.text = nombre_personaje
 	label_3d.modulate = Color.WHITE
-	mesh.material_overlay = null
+	_set_character_overlay(null)
 	if is_multiplayer_authority():
 		role_hud.hide()
 	print("MARCA TERMINADA | peer=", multiplayer.get_unique_id(), " jugador=", name)
+
+
+func _set_character_overlay(material: Material) -> void:
+	mesh.material_overlay = material
+	_set_character_overlay_recursive(visual_root, material)
+
+
+func _set_character_overlay_recursive(node: Node, material: Material) -> void:
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).material_overlay = material
+	for child: Node in node.get_children():
+		_set_character_overlay_recursive(child, material)

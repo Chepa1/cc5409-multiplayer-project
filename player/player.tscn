@@ -50,6 +50,8 @@ mesh = SubResource("CapsuleMesh_u5bk5")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=326014218]
 shape = SubResource("CapsuleShape3D_u8vuu")
 
+[node name="VisualRoot" type="Node3D" parent="."]
+
 [node name="Head" type="Node3D" parent="." unique_id=323422308]
 
 [node name="Nose" type="MeshInstance3D" parent="Head" unique_id=2070919644]
@@ -138,6 +140,79 @@ mesh = SubResource("Mesh_alarm")
 layer = 21
 
 [node name="RoleAmmoHUD" type="CanvasLayer" parent="."]
+
+[node name="AimHUD" type="CanvasLayer" parent="."]
+layer = 30
+visible = false
+
+[node name="Crosshair" type="Control" parent="AimHUD"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="OutlineHorizontal" type="ColorRect" parent="AimHUD/Crosshair"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -12.0
+offset_top = -2.0
+offset_right = 12.0
+offset_bottom = 2.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0.85)
+
+[node name="OutlineVertical" type="ColorRect" parent="AimHUD/Crosshair"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -2.0
+offset_top = -12.0
+offset_right = 2.0
+offset_bottom = 12.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0.85)
+
+[node name="LineHorizontal" type="ColorRect" parent="AimHUD/Crosshair"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -9.0
+offset_top = -1.0
+offset_right = 9.0
+offset_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 1)
+
+[node name="LineVertical" type="ColorRect" parent="AimHUD/Crosshair"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -1.0
+offset_top = -9.0
+offset_right = 1.0
+offset_bottom = 9.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 1)
 
 [node name="Counter" type="Label" parent="RoleAmmoHUD"]
 visible = false
