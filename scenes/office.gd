@@ -4,6 +4,7 @@ const RESULT_SCENE: PackedScene = preload("res://VictoryScene.tscn")
 
 @export var player_scene: PackedScene
 @onready var spawn_points: Node3D = $SpawnPoints
+@onready var manager_spawn: Marker3D = $ShovelRespawnPoints/Point1/ManagerSpawn
 @onready var players: Node3D = $Players
 @onready var shovel: ShovelPalette = $ShovelPalette
 @onready var shovel_respawn_points: Node3D = $ShovelRespawnPoints
@@ -22,7 +23,10 @@ func _ready() -> void:
 		player_inst.name = str(player_data.id)
 		players.add_child(player_inst)
 		player_inst.setup(player_data)
-		player_inst.global_position = spawn_points.get_child(i).global_position
+		if player_data.role == Statics.Role.MANAGER:
+			player_inst.global_position = manager_spawn.global_position
+		else:
+			player_inst.global_position = spawn_points.get_child(i).global_position
 		if multiplayer.is_server() and player_data.role == Statics.Role.EMPLOYEE:
 			player_inst.player_marked.connect(_check_manager_win, CONNECT_DEFERRED)
 	shovel.employee_objective_completed.connect(_finish_match.bind(Statics.Role.EMPLOYEE))

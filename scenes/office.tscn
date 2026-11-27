@@ -159,6 +159,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.294284, 0.05882716, 7.3056
 [node name="Point1" type="Marker3D" parent="ShovelRespawnPoints" unique_id=699259506]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.007056, 0, 7.221216)
 
+[node name="ManagerSpawn" type="Marker3D" parent="ShovelRespawnPoints/Point1"]
+position = Vector3(-2, 1, 0)
+
 [node name="Point2" type="Marker3D" parent="ShovelRespawnPoints" unique_id=1593034120]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.98462, 0, -11.191517)
 
