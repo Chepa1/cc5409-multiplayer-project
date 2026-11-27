@@ -497,6 +497,7 @@ func _process(delta: float) -> void:
 	)
 	if not is_multiplayer_authority():
 		head.rotation.y = input_synchronizer.head_rotation
+		visual_root.rotation.y = head.rotation.y
 	if is_multiplayer_authority() and rol == Statics.Role.EMPLOYEE and marcado:
 		tiempo_marca_local = maxf(0.0, tiempo_marca_local - delta)
 		role_label.text = "¡MARCADO! %d s" % ceili(tiempo_marca_local)
