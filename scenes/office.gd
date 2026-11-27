@@ -23,6 +23,8 @@ func _ready() -> void:
 		player_inst.name = str(player_data.id)
 		players.add_child(player_inst)
 		player_inst.setup(player_data)
+		if player_inst.is_multiplayer_authority():
+			$MapHUD/Minimap.configure(self, player_inst, shovel)
 		if player_data.role == Statics.Role.MANAGER:
 			player_inst.global_position = manager_spawn.global_position
 		else:

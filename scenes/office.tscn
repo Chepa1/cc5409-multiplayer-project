@@ -1,5 +1,7 @@
 [gd_scene format=3 uid="uid://b8tdnjs3l3yu4"]
 
+[ext_resource type="Script" path="res://scenes/office_minimap.gd" id="map_script"]
+
 [ext_resource type="Script" uid="uid://br08e7vlchy5q" path="res://scenes/office.gd" id="1_k578b"]
 [ext_resource type="Texture2D" uid="uid://1pdccw765og6" path="res://assets/textures/60717691-white-wood-texture-backgrounds-old-wooden-wall-construction.jpg" id="1_ujkv6"]
 [ext_resource type="PackedScene" uid="uid://bidk4fd0fvleb" path="res://player/player.tscn" id="2_07d2k"]
@@ -139,6 +141,18 @@ shadow_normal_bias = 0.911
 environment = SubResource("Environment_jp1e5")
 
 [node name="SpawnPoints" type="Node3D" parent="." unique_id=86805155]
+
+[node name="MapHUD" type="CanvasLayer" parent="."]
+
+[node name="Minimap" type="Control" parent="MapHUD"]
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -196.0
+offset_right = 196.0
+offset_bottom = -16.0
+mouse_filter = 2
+script = ExtResource("map_script")
 
 [node name="Marker3D" type="Marker3D" parent="SpawnPoints" unique_id=487309779]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2697265, 3.3445578, 4.5288467)
