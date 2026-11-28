@@ -2774,7 +2774,7 @@ shape = SubResource("WorldBoundaryShape3D_07d2k")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17.108212, 0.006051898, -12.904476)
 
 [node name="Vase_China_Oval_Open_Lipped" parent="OfficeModule4/StaticBody3D" unique_id=1421234463 instance=ExtResource("40_vilxk")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.056855, 1.507533e-08, -12.488684)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.045526, 1.507533e-08, -12.488684)
 
 [node name="Ceiling" type="CSGBox3D" parent="OfficeModule4" unique_id=891892327]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 8, -0.5)
