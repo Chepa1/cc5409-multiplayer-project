@@ -1,0 +1,23 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://fire_letter.gd" id="1_letter"]
+[ext_resource type="PackedScene" path="res://assets/models/SheetOfPaper_A4_2Sided.fbx" id="2_paper"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_letter"]
+size = Vector3(0.22, 0.3, 0.02)
+
+[node name="FireLetter" type="RigidBody3D"]
+collision_layer = 1
+collision_mask = 1
+mass = 0.08
+gravity_scale = 0.1
+linear_damp = 0.1
+angular_damp = 0.5
+continuous_cd = 2
+script = ExtResource("1_letter")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("BoxShape3D_letter")
+
+[node name="Paper" parent="." instance=ExtResource("2_paper")]
+rotation_degrees = Vector3(90, 0, 0)

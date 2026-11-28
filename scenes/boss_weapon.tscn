@@ -1,0 +1,69 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://boss_weapon.gd" id="1_weapon"]
+[ext_resource type="PackedScene" path="res://assets/models/SheetOfPaper_A4_2Sided.fbx" id="2_paper"]
+
+[sub_resource type="StandardMaterial3D" id="StampRubber"]
+albedo_color = Color(0.12, 0.035, 0.025, 1)
+roughness = 0.8
+
+[sub_resource type="StandardMaterial3D" id="StampHandleMaterial"]
+albedo_color = Color(0.36, 0.16, 0.06, 1)
+roughness = 0.55
+
+[sub_resource type="CylinderMesh" id="StampBaseMesh"]
+material = SubResource("StampRubber")
+top_radius = 0.045
+bottom_radius = 0.045
+height = 0.04
+
+[sub_resource type="CylinderMesh" id="StampHandleMesh"]
+material = SubResource("StampHandleMaterial")
+top_radius = 0.025
+bottom_radius = 0.035
+height = 0.16
+
+[sub_resource type="SphereMesh" id="StampGripMesh"]
+material = SubResource("StampHandleMaterial")
+radius = 0.04
+height = 0.08
+
+[node name="BossWeapon" type="Node3D" node_paths=PackedStringArray("interact_ray", "muzzle", "hand", "stamp", "paper")]
+script = ExtResource("1_weapon")
+interact_ray = NodePath("InteractRay")
+muzzle = NodePath("Muzzle")
+hand = NodePath("Hand")
+stamp = NodePath("Hand/Stamp")
+paper = NodePath("Paper")
+
+[node name="InteractRay" type="RayCast3D" parent="."]
+target_position = Vector3(0, 0, -2.5)
+collision_mask = 2
+collide_with_areas = true
+
+[node name="Muzzle" type="Marker3D" parent="."]
+position = Vector3(0.1, -0.2, -0.7)
+
+[node name="Hand" type="Node3D" parent="."]
+position = Vector3(0.35, -0.35, -0.6)
+
+[node name="Stamp" type="Node3D" parent="Hand"]
+
+[node name="Base" type="MeshInstance3D" parent="Hand/Stamp"]
+position = Vector3(0, 0, 0)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("StampBaseMesh")
+
+[node name="Handle" type="MeshInstance3D" parent="Hand/Stamp"]
+position = Vector3(0, 0, 0.085)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("StampHandleMesh")
+
+[node name="Grip" type="MeshInstance3D" parent="Hand/Stamp"]
+position = Vector3(0, 0, 0.17)
+mesh = SubResource("StampGripMesh")
+
+[node name="Paper" parent="." instance=ExtResource("2_paper")]
+position = Vector3(0.1, -0.15, -0.94)
+rotation_degrees = Vector3(90, 0, 0)
+scale = Vector3(0.8, 0.8, 0.8)

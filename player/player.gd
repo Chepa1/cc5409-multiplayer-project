@@ -6,6 +6,13 @@ signal player_marked
 const MANAGER_GUN_SCENE: PackedScene = preload(
 	"res://scenes/gun.tscn"
 )
+const BOSS_WEAPON_SCENE: PackedScene = preload("res://scenes/boss_weapon.tscn")
+const FIRE_LETTER_SCENE: PackedScene = preload("res://scenes/fire_letter.tscn")
+const MAX_MANAGER_AMMO: int = 20
+const PRINTER_AMMO_PER_PRINT: int = 5
+const PAPER_STACK_USE_RANGE: float = 3.0
+const PAPER_STACK_COOLDOWN_MSEC: int = 2000
+const MANAGER_LETTER_SPEED: float = 25.0
 const EMPLOYEE_MODEL_SCENES: Array[PackedScene] = [
 	preload("res://empleado.tscn"),
 	preload("res://empleada.tscn"),
@@ -19,6 +26,8 @@ const STAMINA_EXIT_RETRY_INTERVAL: float = 0.25
 var rol: Statics.Role = Statics.Role.NONE
 var pistola: Node3D = null
 var pistola_externa: Node3D = null
+var boss_weapon: Node = null
+var _paper_stack_interaction_active: bool = false
 var nombre_personaje: String = ""
 var marcado: bool = false
 @export var duracion_marca: float = 15.0
@@ -26,8 +35,12 @@ var tiempo_marca_local: float = 0.0
 var temporizador_marca: Timer
 var ultimo_disparo_ms: int = -100000
 var ultimo_efecto_ms: int = -100000
+var ultimo_uso_pila_hojas_ms: int = -100000
 var cartas_restantes: int = 3
+var _next_letter_id: int = 0
+var _fire_letters: Dictionary = {}
 @onready var contador_cartas: Label = $RoleAmmoHUD/Counter
+@onready var weapon_prompt_label: Label = $RoleAmmoHUD/WeaponPrompt
 
 @export var alcance_pistola: float = 30.0
 @export var tiempo_entre_disparos: float = 0.5
@@ -35,7 +48,7 @@ var cartas_restantes: int = 3
 signal sit_state_changed
 
 @export var move_speed: float = 5
-@export var jump_speed: float = 7
+@export var jump_speed: float = 2
 @export var acceleration: float = 20
 @export var mouse_sensitivity: float = 0.005
 @export var sit_height_scale: float = 0.55
@@ -135,9 +148,11 @@ func _input(event: InputEvent) -> void:
 		# El primer clic captura el mouse; los siguientes disparan.
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			get_viewport().set_input_as_handled()
 			return
-		if rol == Statics.Role.MANAGER and pistola != null:
-			disparar_manager()
+		if rol == Statics.Role.MANAGER and boss_weapon != null:
+			boss_weapon.call("fire_letter")
+			get_viewport().set_input_as_handled()
 
 
 func add_sit_point(point: Marker3D) -> void:
@@ -296,6 +311,7 @@ func setup(player_data: Statics.PlayerData) -> void:
 	camera_3d.current = is_multiplayer_authority()
 	stamina_hud.visible = is_multiplayer_authority() and rol == Statics.Role.EMPLOYEE
 	contador_cartas.visible = is_multiplayer_authority() and rol == Statics.Role.MANAGER
+	weapon_prompt_label.visible = is_multiplayer_authority() and rol == Statics.Role.MANAGER
 	contador_cartas.text = "Cartas de despido: %d" % cartas_restantes
 	role_label.text = ""
 	match player_data.role:
@@ -309,8 +325,217 @@ func setup(player_data: Statics.PlayerData) -> void:
 		role_notice_timer.start()
 	if rol == Statics.Role.MANAGER:
 		configurar_pistola()
+		configurar_boss_weapon()
+	elif boss_weapon != null:
+		boss_weapon.queue_free()
+		boss_weapon = null
 	if is_multiplayer_authority():
 		sync_timer.start()
+
+
+func configurar_boss_weapon() -> void:
+	if not can_use_boss_weapon() or boss_weapon != null:
+		return
+	var instancia: Node = BOSS_WEAPON_SCENE.instantiate()
+	if not instancia is Node3D:
+		push_error("boss_weapon.tscn necesita un nodo raíz Node3D")
+		instancia.free()
+		return
+	instancia.set("owner_player", self)
+	camera_3d.add_child(instancia)
+	boss_weapon = instancia
+	boss_weapon.connect("ammo_changed", _on_boss_weapon_ammo_changed)
+	boss_weapon.connect("prompt_changed", _on_boss_weapon_prompt_changed)
+	boss_weapon.call("set_ammo", cartas_restantes)
+
+
+func can_use_boss_weapon() -> bool:
+	return rol == Statics.Role.MANAGER and is_multiplayer_authority()
+
+
+func _on_boss_weapon_ammo_changed(current: int, _maximum: int) -> void:
+	cartas_restantes = current
+	contador_cartas.text = "Cartas de despido: %d" % current
+
+
+func _on_boss_weapon_prompt_changed(text: String) -> void:
+	weapon_prompt_label.text = text
+	weapon_prompt_label.visible = can_use_boss_weapon() and not text.is_empty()
+
+
+func request_paper_stack_ammo(stack_path: NodePath) -> void:
+	if not can_use_boss_weapon() or stack_path.is_empty():
+		return
+	if multiplayer.is_server():
+		_add_paper_stack_ammo_on_server(stack_path)
+	else:
+		_request_paper_stack_ammo.rpc_id(1, stack_path)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_paper_stack_ammo(stack_path: NodePath) -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	if rol != Statics.Role.MANAGER or stack_path.is_empty():
+		return
+	_add_paper_stack_ammo_on_server(stack_path)
+
+
+func _add_paper_stack_ammo_on_server(stack_path: NodePath) -> void:
+	var current_scene: Node = get_tree().current_scene
+	if current_scene == null:
+		return
+	var stack_node: Node = current_scene.get_node_or_null(stack_path)
+	if not stack_node is PaperStack:
+		return
+	var stack: PaperStack = stack_node as PaperStack
+	if global_position.distance_to(stack.global_position) > PAPER_STACK_USE_RANGE:
+		return
+	var now: int = Time.get_ticks_msec()
+	if now - ultimo_uso_pila_hojas_ms < PAPER_STACK_COOLDOWN_MSEC:
+		return
+	if cartas_restantes >= MAX_MANAGER_AMMO:
+		_broadcast_manager_ammo()
+		return
+	ultimo_uso_pila_hojas_ms = now
+	cartas_restantes = mini(
+		cartas_restantes + PRINTER_AMMO_PER_PRINT,
+		MAX_MANAGER_AMMO
+	)
+	_broadcast_manager_ammo()
+
+
+func _broadcast_manager_ammo() -> void:
+	_apply_manager_ammo(cartas_restantes)
+	_receive_manager_ammo.rpc(cartas_restantes)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _receive_manager_ammo(amount: int) -> void:
+	if multiplayer.get_remote_sender_id() != 1 or rol != Statics.Role.MANAGER:
+		return
+	_apply_manager_ammo(amount)
+
+
+func _apply_manager_ammo(amount: int) -> void:
+	cartas_restantes = clampi(amount, 0, MAX_MANAGER_AMMO)
+	contador_cartas.text = "Cartas de despido: %d" % cartas_restantes
+	if boss_weapon != null:
+		boss_weapon.call("set_ammo", cartas_restantes)
+
+
+func request_letter_shot(origin: Vector3, velocity: Vector3) -> void:
+	if not can_use_boss_weapon():
+		return
+	if multiplayer.is_server():
+		launch_letter_on_server(origin, velocity)
+	else:
+		_request_letter_shot.rpc_id(1, origin, velocity)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_letter_shot(origin: Vector3, velocity: Vector3) -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	launch_letter_on_server(origin, velocity)
+
+
+func launch_letter_on_server(origin: Vector3, velocity: Vector3) -> void:
+	if not multiplayer.is_server() or rol != Statics.Role.MANAGER:
+		return
+	if not origin.is_finite() or not velocity.is_finite():
+		_broadcast_manager_ammo()
+		return
+	if velocity.length_squared() < 1.0 or velocity.length() > MANAGER_LETTER_SPEED * 1.1:
+		_broadcast_manager_ammo()
+		return
+	var direction: Vector3 = velocity.normalized()
+	if absf(direction.dot(Vector3.UP)) > 0.98:
+		_broadcast_manager_ammo()
+		return
+	if origin.distance_to(head.global_position) > 2.0:
+		_broadcast_manager_ammo()
+		return
+	var now: int = Time.get_ticks_msec()
+	if now - ultimo_disparo_ms < int(tiempo_entre_disparos * 1000.0) \
+		or cartas_restantes <= 0:
+		_broadcast_manager_ammo()
+		return
+
+	ultimo_disparo_ms = now
+	cartas_restantes -= 1
+	_broadcast_manager_ammo()
+	var letter_id: int = _next_letter_id
+	_next_letter_id += 1
+	_create_fire_letter(letter_id, origin, direction, true)
+	_receive_fire_letter_spawn.rpc(letter_id, origin, direction)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _receive_fire_letter_spawn(
+	letter_id: int,
+	origin: Vector3,
+	direction: Vector3
+) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	_create_fire_letter(letter_id, origin, direction, false)
+
+
+func _create_fire_letter(
+	letter_id: int,
+	origin: Vector3,
+	direction: Vector3,
+	server_authoritative: bool
+) -> void:
+	var instance: Node = FIRE_LETTER_SCENE.instantiate()
+	if not instance is RigidBody3D:
+		push_error("fire_letter.tscn necesita un nodo raíz RigidBody3D")
+		instance.free()
+		return
+	instance.call("configure", self, letter_id, server_authoritative)
+	get_tree().current_scene.add_child(instance)
+	var letter: RigidBody3D = instance as RigidBody3D
+	letter.global_transform = Transform3D(
+		Basis.looking_at(direction, Vector3.UP),
+		origin
+	)
+	letter.linear_velocity = direction * MANAGER_LETTER_SPEED
+	letter.add_collision_exception_with(self)
+	_fire_letters[letter_id] = letter
+
+
+func despawn_fire_letter(letter_id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	_remove_fire_letter(letter_id)
+	_receive_fire_letter_despawn.rpc(letter_id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _receive_fire_letter_despawn(letter_id: int) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	_remove_fire_letter(letter_id)
+
+
+func _remove_fire_letter(letter_id: int) -> void:
+	var letter: Node = _fire_letters.get(letter_id) as Node
+	if letter == null:
+		return
+	_fire_letters.erase(letter_id)
+	if is_instance_valid(letter):
+		letter.queue_free()
+
+
+func fire() -> void:
+	if not multiplayer.is_server() or rol != Statics.Role.EMPLOYEE or sentado:
+		return
+	activar_marca_servidor()
 
 
 func configurar_modelo_personaje(player_data: Statics.PlayerData) -> void:
@@ -490,11 +715,15 @@ func _sync(pos: Vector3, vel: Vector3) -> void:
 
 func _process(delta: float) -> void:
 	alarm_beacon.visible = stamina_alarm.playing and fmod(stamina_alarm.get_playback_position(), 0.5) < 0.25
-	aim_hud.visible = (
+	var apuntando: bool = (
 		is_multiplayer_authority()
 		and rol == Statics.Role.MANAGER
 		and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+		and not _paper_stack_interaction_active
 	)
+	aim_hud.visible = apuntando
+	if pistola != null:
+		_set_weapon_visuals_visible(pistola, apuntando)
 	if not is_multiplayer_authority():
 		head.rotation.y = input_synchronizer.head_rotation
 		visual_root.rotation.y = head.rotation.y
@@ -503,7 +732,7 @@ func _process(delta: float) -> void:
 		role_label.text = "¡MARCADO! %d s" % ceili(tiempo_marca_local)
 
 func configurar_pistola() -> void:
-	if rol != Statics.Role.MANAGER:
+	if rol != Statics.Role.MANAGER or pistola != null or pistola_externa != null:
 		return
 	var instancia: Node = MANAGER_GUN_SCENE.instantiate()
 	if not instancia is Node3D:
@@ -514,10 +743,32 @@ func configurar_pistola() -> void:
 		pistola = instancia as Node3D
 		camera_3d.add_child(pistola)
 		pistola.position = Vector3(0.35, -0.25, -0.6)
+		_set_weapon_visuals_visible(
+			pistola,
+			Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+		)
 	else:
 		pistola_externa = instancia as Node3D
 		head.add_child(pistola_externa)
 		pistola_externa.position = Vector3(0.38, -0.30, -0.48)
+
+
+func _set_weapon_visuals_visible(node: Node, visible: bool) -> void:
+	if node is VisualInstance3D:
+		(node as VisualInstance3D).visible = visible
+	for child: Node in node.get_children():
+		_set_weapon_visuals_visible(child, visible)
+
+
+func set_paper_stack_interaction_active(active: bool) -> void:
+	if not is_multiplayer_authority() or rol != Statics.Role.MANAGER:
+		return
+	_paper_stack_interaction_active = active
+	if pistola != null:
+		var should_show: bool = (
+			not active and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+		)
+		_set_weapon_visuals_visible(pistola, should_show)
 
 
 func disparar_manager() -> void:
