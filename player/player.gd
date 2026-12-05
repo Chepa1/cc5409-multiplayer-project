@@ -23,6 +23,29 @@ const STAMINA_SYNC_INTERVAL: float = 0.15
 const STAMINA_REENTRY_MINIMUM: float = 0.25
 const STAMINA_EXIT_RETRY_INTERVAL: float = 0.25
 
+const META_OCUPANTE: StringName = &"ocupante_silla"
+
+const SUPERVISOR_VIGNETTE_SHADER: String = """
+shader_type canvas_item;
+
+uniform float inner_radius = 0.3;
+uniform float outer_radius = 0.75;
+uniform float max_darkness = 0.95;
+
+void fragment() {
+	vec2 uv = UV - vec2(0.5);
+	uv.x *= SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
+	float oscuridad = smoothstep(inner_radius, outer_radius, length(uv));
+	COLOR = vec4(0.0, 0.0, 0.0, oscuridad * max_darkness);
+}
+"""
+
+static func silla_ocupada_por_otro(punto: Marker3D, quien: Object) -> bool:
+	if punto == null or not punto.has_meta(META_OCUPANTE):
+		return false
+	var ocupante: Variant = punto.get_meta(META_OCUPANTE)
+	return is_instance_valid(ocupante) and ocupante != quien
+	
 var rol: Statics.Role = Statics.Role.NONE
 var pistola: Node3D = null
 var pistola_externa: Node3D = null
@@ -57,6 +80,13 @@ signal sit_state_changed
 @export var stand_offset: float = 1.2
 @export_range(0.1, 120.0, 0.1) var seated_stamina_seconds: float = 10.0
 @export_range(0.1, 120.0, 0.1) var stamina_recharge_seconds: float = 6.0
+@export_range(0.0, 1.5, 0.01) var supervisor_vision_inner: float = 0.3
+@export_range(0.0, 1.5, 0.01) var supervisor_vision_outer: float = 0.75
+@export_range(0.0, 1.0, 0.01) var supervisor_vision_darkness: float = 0.95
+@export var supervisor_footstep_sound: AudioStream  # opcional; vacío = sonido generado
+@export var supervisor_step_distance: float = 1.4   # metros entre pasos
+@export var supervisor_steps_max_distance: float = 9.0  # más lejos que esto no se oye
+@export var supervisor_steps_volume_db: float = -8.0
 @onready var role_notice_timer: Timer = $RoleNoticeTimer
 @onready var role_hud: CanvasLayer = $RoleHUD
 @onready var role_label: Label = $RoleHUD/RoleLabel
@@ -96,6 +126,11 @@ var head_position_original: Vector3
 var label_position_original: Vector3
 var visual_scale_original: Vector3
 var visual_position_original: Vector3
+static var _sonido_paso_generado: AudioStreamWAV = null
+var _pasos_player: AudioStreamPlayer3D = null
+var _pasos_ultima_pos: Vector3 = Vector3.ZERO
+var _pasos_recorrido: float = 0.0
+
 
 func _ready() -> void:
 	sync_timer.timeout.connect(on_sync_timeout)
@@ -166,7 +201,7 @@ func silla_cercana() -> Marker3D:
 	var silla_mas_cercana: Marker3D = null
 	var menor_distancia: float = INF
 	for punto: Marker3D in available_sit_points:
-		if is_instance_valid(punto):
+		if is_instance_valid(punto) and not Player.silla_ocupada_por_otro(punto, self):
 			var distancia: float = global_position.distance_to(punto.global_position)
 			if distancia < menor_distancia:
 				menor_distancia = distancia
@@ -174,6 +209,7 @@ func silla_cercana() -> Marker3D:
 	return silla_mas_cercana
 
 func buscar_silla() -> void:
+	if rol == Statics.Role.MANAGER: return
 	if rol == Statics.Role.EMPLOYEE and _stamina_exhausted:
 		return
 	var silla: Marker3D = silla_cercana()
@@ -204,6 +240,7 @@ func sentarse(posicion_silla: Vector3, rotacion_silla: float) -> void:
 	collision.position = collision_position_original
 	head.position = head_position_original + Vector3(0, -0.4, 0)
 	label_3d.position = label_position_original + Vector3(0, -0.4, 0)
+	_ocupar_silla(_buscar_punto_silla(posicion_silla))
 
 func intentar_levantarse() -> void:
 	if not sentado or not is_multiplayer_authority():
@@ -266,6 +303,7 @@ func levantarse(posicion_segura: Vector3) -> void:
 		return
 	sentado = false
 	sit_state_changed.emit()
+	_liberar_silla()
 	mesh.scale = mesh_scale_original
 	mesh.position = mesh_position_original
 	visual_root.scale = visual_scale_original
@@ -276,7 +314,28 @@ func levantarse(posicion_segura: Vector3) -> void:
 	label_3d.position = label_position_original
 	velocity = Vector3.ZERO
 	global_position = posicion_segura
+func _buscar_punto_silla(posicion: Vector3) -> Marker3D:
+	for nodo: Node in get_tree().get_nodes_in_group("sit_points"):
+		var punto: Marker3D = nodo as Marker3D
+		if punto != null and punto.global_position.distance_squared_to(posicion) < 0.0025:
+			return punto
+	return null
 
+
+func _ocupar_silla(punto: Marker3D) -> void:
+	_liberar_silla()
+	silla_actual = punto
+	if punto != null:
+		punto.set_meta(META_OCUPANTE, self)
+
+
+func _liberar_silla() -> void:
+	if is_instance_valid(silla_actual):
+		var ocupante: Variant = silla_actual.get_meta(META_OCUPANTE, null)
+		if is_instance_valid(ocupante) and ocupante == self:
+			silla_actual.remove_meta(META_OCUPANTE)
+	silla_actual = null
+	
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_multiplayer_authority():
 		return
@@ -326,6 +385,8 @@ func setup(player_data: Statics.PlayerData) -> void:
 	if rol == Statics.Role.MANAGER:
 		configurar_pistola()
 		configurar_boss_weapon()
+		_crear_vineta_supervisor()
+		_configurar_pasos_supervisor()
 	elif boss_weapon != null:
 		boss_weapon.queue_free()
 		boss_weapon = null
@@ -348,7 +409,98 @@ func configurar_boss_weapon() -> void:
 	boss_weapon.connect("prompt_changed", _on_boss_weapon_prompt_changed)
 	boss_weapon.call("set_ammo", cartas_restantes)
 
+func _crear_vineta_supervisor() -> void:
+	if not is_multiplayer_authority() or rol != Statics.Role.MANAGER:
+		return
+	if has_node("SupervisorVignette"):
+		return
+	var capa: CanvasLayer = CanvasLayer.new()
+	capa.name = "SupervisorVignette"
+	capa.layer = -1  # encima del mundo 3D, debajo de HUD, mira y minimapa
+	add_child(capa)
 
+	var shader: Shader = Shader.new()
+	shader.code = SUPERVISOR_VIGNETTE_SHADER
+	var material_vineta: ShaderMaterial = ShaderMaterial.new()
+	material_vineta.shader = shader
+	material_vineta.set_shader_parameter("inner_radius", supervisor_vision_inner)
+	material_vineta.set_shader_parameter("outer_radius", supervisor_vision_outer)
+	material_vineta.set_shader_parameter("max_darkness", supervisor_vision_darkness)
+
+	var rect: ColorRect = ColorRect.new()
+	rect.name = "Vignette"
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE  # no bloquea clics
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.material = material_vineta
+	capa.add_child(rect)
+	
+func _configurar_pasos_supervisor() -> void:
+	# Solo los demás jugadores escuchan los pasos de la jefatura.
+	if rol != Statics.Role.MANAGER or is_multiplayer_authority() or _pasos_player != null:
+		return
+	_pasos_player = AudioStreamPlayer3D.new()
+	_pasos_player.name = "SupervisorSteps"
+	if supervisor_footstep_sound != null:
+		_pasos_player.stream = supervisor_footstep_sound
+	else:
+		_pasos_player.stream = _obtener_sonido_paso()
+	_pasos_player.position = Vector3(0.0, -0.7, 0.0)  # a la altura de los pies
+	_pasos_player.unit_size = 2.0
+	_pasos_player.max_distance = supervisor_steps_max_distance
+	_pasos_player.volume_db = supervisor_steps_volume_db
+	_pasos_player.max_polyphony = 2
+	add_child(_pasos_player)
+	_pasos_ultima_pos = global_position
+
+
+func _actualizar_pasos_supervisor(delta: float) -> void:
+	if _pasos_player == null:
+		return
+	var actual: Vector3 = global_position
+	var movimiento: float = Vector2(
+		actual.x - _pasos_ultima_pos.x, actual.z - _pasos_ultima_pos.z
+	).length()
+	_pasos_ultima_pos = actual
+	# Teletransporte o sentado: reiniciar la cuenta.
+	if sentado or movimiento > 2.0:
+		_pasos_recorrido = 0.0
+		return
+	# Ignorar saltos en el aire y los micro-ajustes de la sincronización de red.
+	if not is_on_floor() or movimiento < 0.8 * delta:
+		return
+	_pasos_recorrido += movimiento
+	if _pasos_recorrido >= supervisor_step_distance:
+		_pasos_recorrido = 0.0
+		_pasos_player.pitch_scale = randf_range(0.85, 1.15)
+		_pasos_player.play()
+
+
+## "Toc" suave de paso generado por código (ruido grave con caída rápida).
+static func _obtener_sonido_paso() -> AudioStreamWAV:
+	if _sonido_paso_generado != null:
+		return _sonido_paso_generado
+	const MIX_RATE: int = 22050
+	var muestras: int = int(MIX_RATE * 0.14)
+	var datos: PackedByteArray = PackedByteArray()
+	datos.resize(muestras * 2)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 12345
+	var filtrado: float = 0.0
+	for i: int in muestras:
+		var t: float = float(i) / MIX_RATE
+		var envolvente: float = exp(-t * 38.0) * minf(1.0, t * 400.0)
+		filtrado = lerpf(filtrado, rng.randf_range(-1.0, 1.0), 0.18)  # filtro pasa-bajos
+		var golpe: float = sin(TAU * 70.0 * t) * 0.6
+		var muestra: float = clampf((filtrado * 1.4 + golpe) * envolvente, -1.0, 1.0)
+		datos.encode_s16(i * 2, int(muestra * 32767.0 * 0.8))
+	var wav: AudioStreamWAV = AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = MIX_RATE
+	wav.stereo = false
+	wav.data = datos
+	_sonido_paso_generado = wav
+	return wav
+	
 func can_use_boss_weapon() -> bool:
 	return rol == Statics.Role.MANAGER and is_multiplayer_authority()
 
@@ -730,7 +882,8 @@ func _process(delta: float) -> void:
 	if is_multiplayer_authority() and rol == Statics.Role.EMPLOYEE and marcado:
 		tiempo_marca_local = maxf(0.0, tiempo_marca_local - delta)
 		role_label.text = "¡MARCADO! %d s" % ceili(tiempo_marca_local)
-
+	_actualizar_pasos_supervisor(delta)
+	
 func configurar_pistola() -> void:
 	if rol != Statics.Role.MANAGER or pistola != null or pistola_externa != null:
 		return

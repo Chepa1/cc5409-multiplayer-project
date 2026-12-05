@@ -24,6 +24,7 @@ func _update_label() -> void:
 		return
 	label.hide()
 	for player: Player in players:
-		if is_instance_valid(player) and player.is_multiplayer_authority() and not player.sentado:
+		if is_instance_valid(player) and player.is_multiplayer_authority() \
+			and not player.sentado and player.rol != Statics.Role.MANAGER:
 			label.show()
 			return

@@ -156,8 +156,15 @@ albedo_texture = ExtResource("5_ja80a")
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_42gc7"]
 
 [node name="Office" type="Node3D" unique_id=1091937459]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.587547, 0, 0)
 script = ExtResource("1_k578b")
 player_scene = ExtResource("2_07d2k")
+random_spawns = null
+spawn_min_distance_shovel = null
+spawn_min_distance_manager = null
+spawn_min_separation = null
+spawn_wall_margin = null
+spawn_attempts = null
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1257521989]
 transform = Transform3D(-0.8660254, -0.43301278, 0.25, 0, 0.49999997, 0.86602545, -0.50000006, 0.75, -0.43301266, 0, 0, 0)

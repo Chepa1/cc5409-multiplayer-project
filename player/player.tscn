@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://ybrmjvyhgltl" path="res://player/player.gd" id="1_oul6g"]
 [ext_resource type="PackedScene" uid="uid://dtb1skmkrurio" path="res://input_synchronizer.tscn" id="2_rkbax"]
-[ext_resource type="AudioStream" path="res://assets/audio/stamina_alarm.wav" id="3_alarm"]
+[ext_resource type="AudioStream" uid="uid://bavp5s17vb2ra" path="res://assets/audio/stamina_alarm.wav" id="3_alarm"]
 
 [sub_resource type="CapsuleMesh" id="CapsuleMesh_u5bk5"]
 radius = 0.4
@@ -19,22 +19,19 @@ size = Vector3(0.07363281, 0.10820312, 0.13544922)
 bg_color = Color(0.05, 0.08, 0.09, 0.92)
 corner_radius_top_left = 4
 corner_radius_top_right = 4
-corner_radius_bottom_left = 4
 corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_stamina_fill"]
 bg_color = Color(0.53, 0.87, 0.67, 1)
 corner_radius_top_left = 4
 corner_radius_top_right = 4
-corner_radius_bottom_left = 4
 corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
 
 [sub_resource type="StandardMaterial3D" id="Material_alarm"]
 shading_mode = 0
 albedo_color = Color(1, 0.025, 0.015, 1)
-emission_enabled = true
-emission = Color(1, 0.015, 0.01, 1)
-emission_energy_multiplier = 2.0
 
 [sub_resource type="SphereMesh" id="Mesh_alarm"]
 material = SubResource("Material_alarm")
@@ -43,6 +40,9 @@ height = 0.24
 
 [node name="Player" type="CharacterBody3D" unique_id=1596243814]
 script = ExtResource("1_oul6g")
+supervisor_vision_outer = 0.6
+supervisor_steps_max_distance = 40.0
+supervisor_steps_volume_db = 3.0
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=182166469]
 mesh = SubResource("CapsuleMesh_u5bk5")
@@ -50,7 +50,7 @@ mesh = SubResource("CapsuleMesh_u5bk5")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=326014218]
 shape = SubResource("CapsuleShape3D_u8vuu")
 
-[node name="VisualRoot" type="Node3D" parent="."]
+[node name="VisualRoot" type="Node3D" parent="." unique_id=132295601]
 
 [node name="Head" type="Node3D" parent="." unique_id=323422308]
 
@@ -94,21 +94,20 @@ autowrap_mode = 2
 wait_time = 3.0
 one_shot = true
 
-[node name="StaminaHUD" type="CanvasLayer" parent="."]
+[node name="StaminaHUD" type="CanvasLayer" parent="." unique_id=896788988]
 visible = false
 
-[node name="Title" type="Label" parent="StaminaHUD"]
+[node name="Title" type="Label" parent="StaminaHUD" unique_id=2047757908]
 offset_left = 16.0
 offset_top = 16.0
 offset_right = 176.0
 offset_bottom = 37.0
-mouse_filter = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 5
 theme_override_font_sizes/font_size = 16
 text = "Concentración"
 
-[node name="Bar" type="ProgressBar" parent="StaminaHUD"]
+[node name="Bar" type="ProgressBar" parent="StaminaHUD" unique_id=1262988163]
 offset_left = 16.0
 offset_top = 42.0
 offset_right = 176.0
@@ -119,33 +118,66 @@ theme_override_styles/fill = SubResource("StyleBoxFlat_stamina_fill")
 value = 100.0
 show_percentage = false
 
-[node name="StaminaAlarm" type="AudioStreamPlayer3D" parent="."]
-position = Vector3(0, 0.55, 0)
+[node name="StaminaAlarm" type="AudioStreamPlayer3D" parent="." unique_id=1429470259]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
 stream = ExtResource("3_alarm")
 unit_size = 12.0
 max_distance = 65.0
 
-[node name="AlarmBeacon" type="OmniLight3D" parent="."]
+[node name="AlarmBeacon" type="OmniLight3D" parent="." unique_id=675399756]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 0)
 visible = false
-position = Vector3(0, 1.45, 0)
 light_color = Color(1, 0.025, 0.015, 1)
 light_energy = 3.0
 omni_range = 4.0
 
-[node name="Bulb" type="MeshInstance3D" parent="AlarmBeacon"]
+[node name="Bulb" type="MeshInstance3D" parent="AlarmBeacon" unique_id=1726001040]
 cast_shadow = 0
 mesh = SubResource("Mesh_alarm")
 
-[node name="DismissalHUD" type="CanvasLayer" parent="."]
+[node name="DismissalHUD" type="CanvasLayer" parent="." unique_id=1876154243]
 layer = 21
 
-[node name="RoleAmmoHUD" type="CanvasLayer" parent="."]
+[node name="Feed" type="VBoxContainer" parent="DismissalHUD" unique_id=1567930592]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -360.0
+offset_top = 16.0
+offset_right = -16.0
+grow_horizontal = 0
+mouse_filter = 2
 
-[node name="AimHUD" type="CanvasLayer" parent="."]
+[node name="RoleAmmoHUD" type="CanvasLayer" parent="." unique_id=2090642191]
+
+[node name="Counter" type="Label" parent="RoleAmmoHUD" unique_id=1623171126]
+visible = false
+offset_left = 16.0
+offset_top = 16.0
+theme_override_constants/outline_size = 4
+
+[node name="WeaponPrompt" type="Label" parent="RoleAmmoHUD" unique_id=728842690]
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -220.0
+offset_top = 64.0
+offset_right = 220.0
+offset_bottom = 96.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="AimHUD" type="CanvasLayer" parent="." unique_id=1636546420]
 layer = 30
 visible = false
 
-[node name="Crosshair" type="Control" parent="AimHUD"]
+[node name="Crosshair" type="Control" parent="AimHUD" unique_id=1175761666]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -154,8 +186,8 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="OutlineHorizontal" type="ColorRect" parent="AimHUD/Crosshair"]
-anchors_preset = 8
+[node name="OutlineHorizontal" type="ColorRect" parent="AimHUD/Crosshair" unique_id=797921246]
+layout_mode = 0
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
@@ -169,8 +201,8 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0, 0, 0, 0.85)
 
-[node name="OutlineVertical" type="ColorRect" parent="AimHUD/Crosshair"]
-anchors_preset = 8
+[node name="OutlineVertical" type="ColorRect" parent="AimHUD/Crosshair" unique_id=171252530]
+layout_mode = 0
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
@@ -184,8 +216,8 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0, 0, 0, 0.85)
 
-[node name="LineHorizontal" type="ColorRect" parent="AimHUD/Crosshair"]
-anchors_preset = 8
+[node name="LineHorizontal" type="ColorRect" parent="AimHUD/Crosshair" unique_id=2128977119]
+layout_mode = 0
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
@@ -197,10 +229,9 @@ offset_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(1, 1, 1, 1)
 
-[node name="LineVertical" type="ColorRect" parent="AimHUD/Crosshair"]
-anchors_preset = 8
+[node name="LineVertical" type="ColorRect" parent="AimHUD/Crosshair" unique_id=263209940]
+layout_mode = 0
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
@@ -211,39 +242,4 @@ offset_right = 1.0
 offset_bottom = 9.0
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 2
-color = Color(1, 1, 1, 1)
-
-[node name="Counter" type="Label" parent="RoleAmmoHUD"]
-visible = false
-offset_left = 16.0
-offset_top = 16.0
-mouse_filter = 2
-theme_override_constants/outline_size = 4
-
-[node name="WeaponPrompt" type="Label" parent="RoleAmmoHUD"]
-visible = false
-anchors_preset = 10
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -220.0
-offset_top = 64.0
-offset_right = 220.0
-offset_bottom = 96.0
-grow_horizontal = 2
-mouse_filter = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
-theme_override_constants/outline_size = 5
-theme_override_font_sizes/font_size = 18
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="Feed" type="VBoxContainer" parent="DismissalHUD"]
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -360.0
-offset_top = 16.0
-offset_right = -16.0
-grow_horizontal = 0
 mouse_filter = 2

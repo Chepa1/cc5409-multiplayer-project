@@ -4,7 +4,21 @@ extends Node3D
 const RESULT_SCENE: PackedScene = preload("res://VictoryScene.tscn")
 const MANAGER_WALL_COLOR: Color = Color(0.13, 0.14, 0.16, 1.0)
 
+const SPAWN_EYE_HEIGHT: float = 0.62      # altura de la cámara del jugador (player.tscn)
+const SPAWN_CAPSULE_RADIUS: float = 0.4
+const SPAWN_CAPSULE_HEIGHT: float = 1.6
+
 @export var player_scene: PackedScene
+@export var npc_count: int = 3
+@export var npc_reseat_interval: float = 15.0
+@export_group("Spawn aleatorio")
+@export var random_spawns: bool = true
+@export var spawn_min_distance_shovel: float = 8.0
+@export var spawn_min_distance_manager: float = 12.0
+@export var spawn_min_separation: float = 1.0
+@export var spawn_wall_margin: float = 0.15
+@export var spawn_attempts: int = 300
+@export_group("")
 @onready var spawn_points: Node3D = $SpawnPoints
 @onready var manager_spawn: Marker3D = $ShovelRespawnPoints/Point1/ManagerSpawn
 @onready var players: Node3D = $Players
@@ -15,6 +29,9 @@ const MANAGER_WALL_COLOR: Color = Color(0.13, 0.14, 0.16, 1.0)
 var _shovel_points: Array[Marker3D] = []
 var _current_shovel_point: int = 0
 var _match_finished: bool = false
+
+var _spawn_ids: PackedInt32Array = PackedInt32Array()
+var _spawn_positions: PackedVector3Array = PackedVector3Array()
 
 
 # Called when the node enters the scene tree for the first time.
@@ -39,7 +56,8 @@ func _ready() -> void:
 			player_inst.player_marked.connect(_check_manager_win, CONNECT_DEFERRED)
 	shovel.employee_objective_completed.connect(_finish_match.bind(Statics.Role.EMPLOYEE))
 	_setup_shovel_respawn()
-
+	_setup_npcs()
+	_setup_random_spawns()
 
 func _tint_manager_office_walls() -> void:
 	var material := StandardMaterial3D.new()
@@ -188,7 +206,176 @@ func _on_shovel_timer_timeout() -> void:
 	var next_index: int = (_current_shovel_point + 1) % _shovel_points.size()
 	_move_shovel_to.rpc(next_index)
 
+func _setup_npcs() -> void:
+	if npc_count <= 0:
+		return
+	var npc_manager: NpcManager = NpcManager.new()
+	npc_manager.name = "NPCs"
+	npc_manager.cantidad_npcs = npc_count
+	npc_manager.intervalo_cambio = npc_reseat_interval
+	add_child(npc_manager)
 
+func _setup_random_spawns() -> void:
+	if not random_spawns:
+		return
+	if multiplayer.is_server():
+		# Espera breve para que existan todas las colisiones (muros CSG e hitboxes generados).
+		get_tree().create_timer(0.2, true, true).timeout.connect(_compute_random_spawns)
+	else:
+		_request_spawn_positions.rpc_id(1)
+
+
+func _compute_random_spawns() -> void:
+	if not multiplayer.is_server() or _match_finished:
+		return
+	var floors: Array[AABB] = _get_office_floor_boxes()
+	if floors.is_empty():
+		push_warning("No hay pisos OfficeModule*/StaticBody3D/MeshFloor; se usan los SpawnPoints")
+		return
+	var ids: PackedInt32Array = PackedInt32Array()
+	var positions: PackedVector3Array = PackedVector3Array()
+	for player_data: Statics.PlayerData in Game.instance.players:
+		if player_data.role == Statics.Role.MANAGER:
+			continue
+		var spawn: Vector3 = _find_spawn_position(floors, positions)
+		if not spawn.is_finite():
+			push_warning("Sin spawn aleatorio para %d; queda en su SpawnPoint" % player_data.id)
+			continue
+		ids.append(player_data.id)
+		positions.append(spawn)
+	_spawn_ids = ids
+	_spawn_positions = positions
+	_apply_spawn_positions.rpc(ids, positions)
+
+
+func _find_spawn_position(floors: Array[AABB], taken: PackedVector3Array) -> Vector3:
+	var solid_exclude: Array[RID] = _get_body_rids(false)  # ignora jugadores
+	var view_exclude: Array[RID] = _get_body_rids(true)    # ignora jugadores y NPCs
+	var factor: float = 1.0
+	for _ronda: int in 4:
+		for _intento: int in spawn_attempts:
+			var spawn: Vector3 = _validate_spawn(
+				_random_floor_point(floors), taken, factor, solid_exclude, view_exclude
+			)
+			if spawn.is_finite():
+				return spawn
+		factor *= 0.7  # si no hay lugar, se relajan las distancias mínimas
+	return Vector3.INF
+
+
+func _validate_spawn(
+	candidate: Vector3,
+	taken: PackedVector3Array,
+	factor: float,
+	solid_exclude: Array[RID],
+	view_exclude: Array[RID]
+) -> Vector3:
+	var flat: Vector2 = Vector2(candidate.x, candidate.z)
+	for point: Marker3D in _shovel_points:
+		var p: Vector3 = point.global_position
+		if flat.distance_to(Vector2(p.x, p.z)) < spawn_min_distance_shovel * factor:
+			return Vector3.INF
+	var m: Vector3 = manager_spawn.global_position
+	if flat.distance_to(Vector2(m.x, m.z)) < spawn_min_distance_manager * factor:
+		return Vector3.INF
+	for other: Vector3 in taken:
+		if flat.distance_to(Vector2(other.x, other.z)) < spawn_min_separation:
+			return Vector3.INF
+
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	# 1) Piso de oficina justo debajo (no una mesa ni otro mueble).
+	var floor_ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+		candidate + Vector3.UP * 1.5, candidate + Vector3.DOWN * 0.5, 1, solid_exclude
+	)
+	var hit: Dictionary = space.intersect_ray(floor_ray)
+	if hit.is_empty():
+		return Vector3.INF
+	var hit_pos: Vector3 = hit["position"]
+	var hit_normal: Vector3 = hit["normal"]
+	if hit_normal.y < 0.9 or absf(hit_pos.y - candidate.y) > 0.2:
+		return Vector3.INF
+	var center: Vector3 = hit_pos + Vector3.UP * (SPAWN_CAPSULE_HEIGHT * 0.5 + 0.05)
+
+	# 2) La cápsula del jugador (con margen) no toca muros, muebles ni NPCs.
+	var capsule: CapsuleShape3D = CapsuleShape3D.new()
+	capsule.radius = SPAWN_CAPSULE_RADIUS + spawn_wall_margin
+	capsule.height = SPAWN_CAPSULE_HEIGHT
+	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	query.shape = capsule
+	query.transform = Transform3D(Basis.IDENTITY, center)
+	query.collision_mask = 1
+	query.exclude = solid_exclude
+	if not space.intersect_shape(query, 1).is_empty():
+		return Vector3.INF
+
+	# 3) Fuera de la vista del supervisor: algo debe tapar la línea ojo a ojo.
+	var eye: Vector3 = manager_spawn.global_position + Vector3.UP * SPAWN_EYE_HEIGHT
+	var view_ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+		eye, center + Vector3.UP * SPAWN_EYE_HEIGHT, 1, view_exclude
+	)
+	if space.intersect_ray(view_ray).is_empty():
+		return Vector3.INF
+	return center
+
+
+func _random_floor_point(floors: Array[AABB]) -> Vector3:
+	var total: float = 0.0
+	for box: AABB in floors:
+		total += box.size.x * box.size.z
+	var pick: float = randf() * total
+	for box: AABB in floors:
+		pick -= box.size.x * box.size.z
+		if pick <= 0.0:
+			return Vector3(
+				randf_range(box.position.x, box.end.x),
+				box.end.y,
+				randf_range(box.position.z, box.end.z)
+			)
+	var last: AABB = floors[floors.size() - 1]
+	return Vector3(last.get_center().x, last.end.y, last.get_center().z)
+
+
+func _get_office_floor_boxes() -> Array[AABB]:
+	var boxes: Array[AABB] = []
+	for module: Node in get_children():
+		if not module.name.begins_with("OfficeModule"):
+			continue
+		var floor_mesh: MeshInstance3D = module.get_node_or_null("StaticBody3D/MeshFloor") as MeshInstance3D
+		if floor_mesh != null:
+			boxes.append(floor_mesh.global_transform * floor_mesh.get_aabb())
+	return boxes
+
+
+func _get_body_rids(include_npcs: bool) -> Array[RID]:
+	var rids: Array[RID] = []
+	for body: Node in players.get_children():
+		if body is CollisionObject3D:
+			rids.append((body as CollisionObject3D).get_rid())
+	var npcs: Node = get_node_or_null("NPCs")
+	if include_npcs and npcs != null:
+		for body: Node in npcs.get_children():
+			if body is CollisionObject3D:
+				rids.append((body as CollisionObject3D).get_rid())
+	return rids
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_spawn_positions() -> void:
+	if multiplayer.is_server() and not _spawn_ids.is_empty():
+		_apply_spawn_positions.rpc_id(
+			multiplayer.get_remote_sender_id(), _spawn_ids, _spawn_positions
+		)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_spawn_positions(ids: PackedInt32Array, positions: PackedVector3Array) -> void:
+	for i: int in mini(ids.size(), positions.size()):
+		var player: Player = players.get_node_or_null(str(ids[i])) as Player
+		if player == null or player.sentado:
+			continue
+		player.velocity = Vector3.ZERO
+		player.global_position = positions[i]
+		
 @rpc("authority", "call_local", "reliable")
 func _move_shovel_to(index: int) -> void:
 	if index < 0 or index >= _shovel_points.size():
