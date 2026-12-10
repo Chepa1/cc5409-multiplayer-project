@@ -31,4 +31,5 @@ func _host() -> void:
 	Game.instance.add_player(Statics.PlayerData.new(multiplayer.get_unique_id(), player_name.text, 0))
 	Debug.add_to_window_title("Server")
 	Game.instance.update_player_id()
-	get_tree().change_scene_to_file("res://lobby/waiting_screen.tscn")
+	Game.instance.match_started = false
+	get_tree().change_scene_to_packed(Game.instance.main_scene)

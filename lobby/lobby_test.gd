@@ -75,6 +75,7 @@ func _on_start_game_timeout() -> void:
 func _start_game(manager_id: int) -> void:
 	if Game.instance.use_roles and not Game.instance.apply_match_roles(manager_id):
 		return
+	Game.instance.match_started = true
 	get_tree().change_scene_to_packed(Game.instance.main_scene)
 
 

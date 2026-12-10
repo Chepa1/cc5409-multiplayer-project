@@ -16,7 +16,7 @@ extends Node3D
 signal ammo_changed(current: int, maximum: int)
 signal prompt_changed(text: String)
 
-@export var max_ammo := 20
+@export var max_ammo := 10
 @export var ammo := 0
 @export var launch_speed := 25.0
 

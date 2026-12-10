@@ -8,7 +8,7 @@ const MANAGER_GUN_SCENE: PackedScene = preload(
 )
 const BOSS_WEAPON_SCENE: PackedScene = preload("res://scenes/boss_weapon.tscn")
 const FIRE_LETTER_SCENE: PackedScene = preload("res://scenes/fire_letter.tscn")
-const MAX_MANAGER_AMMO: int = 20
+const MAX_MANAGER_AMMO: int = 10
 const PRINTER_AMMO_PER_PRINT: int = 5
 const PAPER_STACK_USE_RANGE: float = 3.0
 const PAPER_STACK_COOLDOWN_MSEC: int = 2000
@@ -47,6 +47,8 @@ static func silla_ocupada_por_otro(punto: Marker3D, quien: Object) -> bool:
 	return is_instance_valid(ocupante) and ocupante != quien
 	
 var rol: Statics.Role = Statics.Role.NONE
+var en_lobby: bool = false
+var _skin_lobby: int = -1
 var pistola: Node3D = null
 var pistola_externa: Node3D = null
 var boss_weapon: Node = null
@@ -140,7 +142,6 @@ func _ready() -> void:
 	temporizador_marca.one_shot = true
 	add_child(temporizador_marca)
 	temporizador_marca.timeout.connect(_marca_vencida_servidor)
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	mesh_scale_original = mesh.scale
 	mesh_position_original = mesh.position
 	collision_scale_original = collision.scale
@@ -179,7 +180,7 @@ func _input(event: InputEvent) -> void:
 		else:
 			buscar_silla()
 
-	if event.is_action_pressed("shoot"):
+	if event.is_action_pressed("shoot") and not en_lobby:
 		# El primer clic captura el mouse; los siguientes disparan.
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -366,6 +367,8 @@ func setup(player_data: Statics.PlayerData) -> void:
 	var viewer: Statics.PlayerData = Game.instance.get_current_player()
 	label_3d.visible = viewer == null or viewer.role != Statics.Role.MANAGER
 	set_multiplayer_authority(player_data.id, true)
+	if is_multiplayer_authority():
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	configurar_modelo_personaje(player_data)
 	camera_3d.current = is_multiplayer_authority()
 	stamina_hud.visible = is_multiplayer_authority() and rol == Statics.Role.EMPLOYEE
@@ -403,6 +406,7 @@ func configurar_boss_weapon() -> void:
 		instancia.free()
 		return
 	instancia.set("owner_player", self)
+	instancia.set("max_ammo", MAX_MANAGER_AMMO)
 	camera_3d.add_child(instancia)
 	boss_weapon = instancia
 	boss_weapon.connect("ammo_changed", _on_boss_weapon_ammo_changed)
@@ -506,7 +510,6 @@ func can_use_boss_weapon() -> bool:
 
 
 func _on_boss_weapon_ammo_changed(current: int, _maximum: int) -> void:
-	cartas_restantes = current
 	contador_cartas.text = "Cartas de despido: %d" % current
 
 
@@ -691,11 +694,6 @@ func fire() -> void:
 
 
 func configurar_modelo_personaje(player_data: Statics.PlayerData) -> void:
-	for modelo_anterior: Node in visual_root.get_children():
-		modelo_anterior.free()
-
-	var escena_modelo: PackedScene
-	var nombre_modelo: String
 	match player_data.role:
 		Statics.Role.EMPLOYEE:
 			var posicion_actual: int = (
@@ -710,24 +708,26 @@ func configurar_modelo_personaje(player_data: Statics.PlayerData) -> void:
 				)
 				if otra_posicion < posicion_actual:
 					indice_modelo += 1
-			escena_modelo = EMPLOYEE_MODEL_SCENES[
-				indice_modelo % EMPLOYEE_MODEL_SCENES.size()
-			]
-			nombre_modelo = "Empleado"
+			_instanciar_modelo(
+				EMPLOYEE_MODEL_SCENES[indice_modelo % EMPLOYEE_MODEL_SCENES.size()], "Empleado"
+			)
 		Statics.Role.MANAGER:
-			escena_modelo = SUPERVISOR_MODEL_SCENE
-			nombre_modelo = "Supervisor"
+			_instanciar_modelo(SUPERVISOR_MODEL_SCENE, "Supervisor")
 		_:
+			for modelo_anterior: Node in visual_root.get_children():
+				modelo_anterior.free()
 			visual_root.visible = false
 			mesh.visible = true
 			nose.visible = true
-			return
 
+
+func _instanciar_modelo(escena_modelo: PackedScene, nombre_modelo: String) -> void:
+	for modelo_anterior: Node in visual_root.get_children():
+		modelo_anterior.free()
 	var instancia: Node3D = escena_modelo.instantiate() as Node3D
 	if instancia == null:
 		push_error("La escena del personaje debe tener un nodo raíz Node3D")
 		return
-
 	var jugador_modelo: CharacterBody3D = (
 		instancia.get_node_or_null("player") as CharacterBody3D
 	)
@@ -735,13 +735,11 @@ func configurar_modelo_personaje(player_data: Statics.PlayerData) -> void:
 		push_error("La escena del personaje necesita un nodo player CharacterBody3D")
 		instancia.free()
 		return
-
 	var modelo: Node3D = jugador_modelo.get_node_or_null(nombre_modelo) as Node3D
 	if modelo == null:
 		push_error("No se encontró el nodo visual %s en la escena del personaje" % nombre_modelo)
 		instancia.free()
 		return
-
 	jugador_modelo.collision_layer = 0
 	jugador_modelo.collision_mask = 0
 	for nodo: Node in jugador_modelo.get_children():
@@ -753,11 +751,9 @@ func configurar_modelo_personaje(player_data: Statics.PlayerData) -> void:
 			(nodo as CollisionShape3D).disabled = true
 		elif nodo is Camera3D:
 			(nodo as Camera3D).current = false
-
 	for nodo_raiz: Node in instancia.get_children():
 		if nodo_raiz is VisualInstance3D:
 			(nodo_raiz as VisualInstance3D).visible = false
-
 	visual_root.add_child(instancia)
 	visual_root.scale = Vector3.ONE * CHARACTER_MODEL_SCALE
 	visual_root.visible = not is_multiplayer_authority()
@@ -766,7 +762,50 @@ func configurar_modelo_personaje(player_data: Statics.PlayerData) -> void:
 	mesh.visible = false
 	nose.visible = false
 
+## Lobby: skin de empleado y SIN rol, sin estamina, armas, marcas ni victoria/derrota.
+func setup_lobby(player_data: Statics.PlayerData, indice_skin: int) -> void:
+	var primera_vez: bool = not en_lobby
+	en_lobby = true
+	rol = Statics.Role.NONE
+	nombre_personaje = player_data.name
+	label_3d.text = nombre_personaje
+	label_3d.visible = true
+	set_multiplayer_authority(player_data.id, true)
+	if indice_skin != _skin_lobby:
+		_skin_lobby = indice_skin
+		_instanciar_modelo(
+			EMPLOYEE_MODEL_SCENES[posmod(indice_skin, EMPLOYEE_MODEL_SCENES.size())], "Empleado"
+		)
+	camera_3d.current = is_multiplayer_authority()
+	stamina_hud.visible = false
+	contador_cartas.visible = false
+	weapon_prompt_label.visible = false
+	role_hud.visible = false
+	if not primera_vez:
+		return
+	if is_multiplayer_authority():
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		# El input solo se envía a quienes ya crearon este nodo (ver abajo).
+		input_synchronizer.public_visibility = false
+		sync_timer.start()
+		if not multiplayer.get_peers().is_empty():
+			_pedir_aviso_lobby.rpc()
+	else:
+		_avisar_nodo_lobby_listo.rpc_id(player_data.id)
 
+
+@rpc("any_peer", "call_remote", "reliable")
+func _pedir_aviso_lobby() -> void:
+	var remitente: int = multiplayer.get_remote_sender_id()
+	if remitente == get_multiplayer_authority():
+		_avisar_nodo_lobby_listo.rpc_id(remitente)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _avisar_nodo_lobby_listo() -> void:
+	if is_multiplayer_authority():
+		input_synchronizer.set_visibility_for(multiplayer.get_remote_sender_id(), true) 
+		
 @rpc("authority", "call_local", "unreliable_ordered")
 func test() -> void:
 	Debug.log("meh")
@@ -880,8 +919,7 @@ func _process(delta: float) -> void:
 		head.rotation.y = input_synchronizer.head_rotation
 		visual_root.rotation.y = head.rotation.y
 	if is_multiplayer_authority() and rol == Statics.Role.EMPLOYEE and marcado:
-		tiempo_marca_local = maxf(0.0, tiempo_marca_local - delta)
-		role_label.text = "¡MARCADO! %d s" % ceili(tiempo_marca_local)
+		role_label.text = "¡DESPEDIDO!"
 	_actualizar_pasos_supervisor(delta)
 	
 func configurar_pistola() -> void:
@@ -1094,12 +1132,11 @@ func obtener_empleado_impactado(objeto: Object) -> Player:
 
 # El servidor es el único que decide cuándo empieza y termina la marca.
 func activar_marca_servidor() -> void:
-	if not multiplayer.is_server() or rol != Statics.Role.EMPLOYEE:
+	if not multiplayer.is_server() or rol != Statics.Role.EMPLOYEE or marcado:
 		return
-	# Se reinicia la duración si Jefatura vuelve a acertar.
-	temporizador_marca.start(duracion_marca)
-	aplicar_marca_local(duracion_marca)
-	recibir_marca.rpc(duracion_marca)
+	# El despido es permanente: ya no se usa temporizador_marca.
+	aplicar_marca_local(0.0)
+	recibir_marca.rpc(0.0)
 
 
 func aplicar_marca_local(segundos: float) -> void:
@@ -1108,7 +1145,7 @@ func aplicar_marca_local(segundos: float) -> void:
 	var primera_vez: bool = not marcado
 	marcado = true
 	tiempo_marca_local = segundos
-	label_3d.text = nombre_personaje + "\nMARCADO"
+	label_3d.text = nombre_personaje + "\nDESPEDIDO"
 	label_3d.modulate = Color(1.0, 0.15, 0.15)
 	if primera_vez:
 		var resaltado: StandardMaterial3D = StandardMaterial3D.new()
@@ -1120,7 +1157,7 @@ func aplicar_marca_local(segundos: float) -> void:
 	if is_multiplayer_authority():
 		role_notice_timer.stop()
 		role_hud.show()
-		role_label.text = "¡MARCADO! %d s" % ceili(segundos)
+		role_label.text = "¡DESPEDIDO!"
 	print("MARCA | peer=", multiplayer.get_unique_id(), " jugador=", name)
 
 

@@ -22,7 +22,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var player: Statics.PlayerData = Game.instance.get_current_player()
 	var can_interact: bool = player != null and player.role == Statics.Role.EMPLOYEE \
-		and interaction_area.has_local_player()
+		and interaction_area.has_local_player() and not _jugador_local_despedido()
 	interact_label.visible = can_interact
 	progress_display.visible = can_interact
 	var holding: bool = can_interact and Input.is_action_pressed("interact")
@@ -35,7 +35,12 @@ func _process(delta: float) -> void:
 	_local_progress = minf(time_to_complete, _local_progress + delta) if holding else 0.0
 	progress_bar.value = _local_progress / time_to_complete * 100.0
 
-
+func _jugador_local_despedido() -> bool:
+	for p: Player in interaction_area.players:
+		if is_instance_valid(p) and p.is_multiplayer_authority():
+			return p.marcado
+	return false 
+	
 @rpc("any_peer", "call_remote", "reliable")
 func _request_hold(holding: bool) -> void:
 	if multiplayer.is_server():
@@ -56,7 +61,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var nearby_employees: Array[int] = []
 	for player: Player in interaction_area.players:
-		if is_instance_valid(player) and player.rol == Statics.Role.EMPLOYEE:
+		if is_instance_valid(player) and player.rol == Statics.Role.EMPLOYEE and not player.marcado:
 			nearby_employees.append(player.get_multiplayer_authority())
 	for peer_id: int in _server_holds:
 		if not nearby_employees.has(peer_id):

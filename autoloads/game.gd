@@ -10,7 +10,7 @@ static var instance: Game
 
 @export var multiplayer_test: bool = false
 @export var use_roles: bool = true
-@export var min_players: int = 2 # won't start if there are at least these players
+@export var min_players: int = 1 # won't start if there are at least these players
 @export var fill_screen: bool = true
 @export var test_players: Array[PlayerDataResource] = [] # first one is server
 @export var main_scene: PackedScene
@@ -19,6 +19,7 @@ var players: Array[Statics.PlayerData] = []
 var match_winner: Statics.Role = Statics.Role.NONE
 var random_manager: bool = true
 var selected_manager_id: int = 0
+var match_started: bool = false   
 var change_window_scale : bool = true :
 	set(value):
 		var last_value: bool = change_window_scale
@@ -116,7 +117,7 @@ func _lobby_role(id: int) -> Statics.Role:
 
 
 func configure_roles(random_choice: bool, manager_id: int = 0) -> void:
-	if not multiplayer.is_server() or not get_tree().current_scene is LobbyWaitingScreen:
+	if not multiplayer.is_server() or match_started:
 		return
 	if not random_choice and get_player(manager_id) == null:
 		return

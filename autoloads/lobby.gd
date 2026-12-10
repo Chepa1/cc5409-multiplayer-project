@@ -43,7 +43,11 @@ func _handle_connection_failed() -> void:
 func _handle_peer_connected(id: int) -> void:
 	if debug:
 		Debug.log("Peer connected %d" % id)
-	
+		
+	if multiplayer.is_server() and Game.instance.match_started:
+		multiplayer.multiplayer_peer.disconnect_peer(id)
+		return
+		
 	if not Game.instance.get_current_player():
 		# exception for lobby test
 		return
@@ -56,16 +60,12 @@ func _handle_peer_connected(id: int) -> void:
 func _handle_peer_disconnected(id: int) -> void:
 	if debug:
 		Debug.log("Peer disconnected %d" % id)
-		
 	if id == 1:
-		# server disconnect will handle it
 		return
-	
-	if return_to_lobby_on_player_disconnect and \
-		get_tree().current_scene is not LobbyWaitingScreen and \
-		Game.instance.match_winner == Statics.Role.NONE:
+	if return_to_lobby_on_player_disconnect and Game.instance.match_started \
+		and Game.instance.match_winner == Statics.Role.NONE \
+		and Game.instance.get_player(id) != null:
 		go_to_lobby()
-	
 	Game.instance.remove_player(id)
 
 
@@ -91,7 +91,13 @@ func _handle_server_disconnected() -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func go_to_lobby() -> void:
-	get_tree().change_scene_to_file("res://lobby/waiting_screen.tscn")
+	if not Game.instance.match_started:
+		return
+	Game.instance.match_started = false
+	Game.instance.match_winner = Statics.Role.NONE
+	for player: Statics.PlayerData in Game.instance.players:
+		player.vote = false
+	get_tree().change_scene_to_packed(Game.instance.main_scene)
 
 
 func go_to_menu() -> void:
@@ -134,3 +140,4 @@ func reset() -> void:
 	Game.instance.selected_manager_id = 0
 	Debug.reset_window_title()
 	Game.instance.update_player_id()
+	Game.instance.match_started = false

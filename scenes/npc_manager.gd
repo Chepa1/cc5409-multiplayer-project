@@ -47,7 +47,10 @@ func _ready() -> void:
 
 
 func _recolectar_sillas() -> void:
+	var lobby: Node = get_parent().get_node_or_null("Lobby")
 	for nodo: Node in get_parent().find_children(PATRON_SILLAS, "", true, false):
+		if lobby != null and lobby.is_ancestor_of(nodo):
+			continue
 		var punto: Marker3D = nodo as Marker3D
 		if punto == null:
 			punto = nodo.get_node_or_null("SitPoint") as Marker3D

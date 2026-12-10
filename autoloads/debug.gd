@@ -11,6 +11,7 @@ var window_title: String = ""
 func _ready() -> void:
 	if not OS.is_debug_build():
 		return
+	get_window().title = str(ProjectSettings.get_setting("application/config/name"))
 	add_child(canvas_layer)
 	canvas_layer.layer = 128
 	canvas_layer.add_child(container)

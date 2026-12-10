@@ -19,6 +19,15 @@ const SPAWN_CAPSULE_HEIGHT: float = 1.6
 @export var spawn_wall_margin: float = 0.15
 @export var spawn_attempts: int = 300
 @export_group("")
+
+@export_group("Música")
+@export var lobby_music: AudioStream = preload("res://lobby music.mp3")
+@export var game_music: AudioStream = preload("res://game music.mp3")
+@export_range(-40.0, 6.0, 0.5) var music_volume_db: float = -10.0
+@export_group("")
+
+var _music_player: AudioStreamPlayer = null
+
 @onready var spawn_points: Node3D = $SpawnPoints
 @onready var manager_spawn: Marker3D = $ShovelRespawnPoints/Point1/ManagerSpawn
 @onready var players: Node3D = $Players
@@ -32,6 +41,8 @@ var _match_finished: bool = false
 
 var _spawn_ids: PackedInt32Array = PackedInt32Array()
 var _spawn_positions: PackedVector3Array = PackedVector3Array()
+var _cajas_solidas: Array[CSGBox3D] = []
+var _lobby_hud: LobbyHud = null
 
 
 # Called when the node enters the scene tree for the first time.
@@ -40,6 +51,12 @@ func _ready() -> void:
 	if Engine.is_editor_hint():
 		return
 	_add_missing_asset_hitboxes()
+	_asegurar_piso_lobby()
+	if not Game.instance.match_started:
+		_reproducir_musica(lobby_music)
+		_iniciar_lobby()
+		return
+	_reproducir_musica(game_music)
 	for i: int in Game.instance.players.size():
 		var player_data: Statics.PlayerData = Game.instance.players[i]
 		var player_inst: Player = player_scene.instantiate() as Player
@@ -232,6 +249,7 @@ func _compute_random_spawns() -> void:
 	if floors.is_empty():
 		push_warning("No hay pisos OfficeModule*/StaticBody3D/MeshFloor; se usan los SpawnPoints")
 		return
+	_cajas_solidas = _recolectar_cajas_solidas()
 	var ids: PackedInt32Array = PackedInt32Array()
 	var positions: PackedVector3Array = PackedVector3Array()
 	for player_data: Statics.PlayerData in Game.instance.players:
@@ -295,6 +313,10 @@ func _validate_spawn(
 	if hit_normal.y < 0.9 or absf(hit_pos.y - candidate.y) > 0.2:
 		return Vector3.INF
 	var center: Vector3 = hit_pos + Vector3.UP * (SPAWN_CAPSULE_HEIGHT * 0.5 + 0.05)
+	var radio_seguro: float = SPAWN_CAPSULE_RADIUS + spawn_wall_margin
+	for caja: CSGBox3D in _cajas_solidas:
+		if _dentro_de_caja(caja, center, radio_seguro, SPAWN_CAPSULE_HEIGHT * 0.5):
+			return Vector3.INF
 
 	# 2) La cápsula del jugador (con margen) no toca muros, muebles ni NPCs.
 	var capsule: CapsuleShape3D = CapsuleShape3D.new()
@@ -422,3 +444,142 @@ func _show_result_overlay() -> void:
 	overlay.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(overlay)
 	overlay.add_child(RESULT_SCENE.instantiate())
+
+# ============================== LOBBY ==============================
+
+func _iniciar_lobby() -> void:
+	(get_node("MapHUD") as CanvasLayer).hide()
+	_lobby_hud = LobbyHud.new()
+	_lobby_hud.name = "LobbyHUD"
+	add_child(_lobby_hud)
+	_lobby_hud.start_requested.connect(_on_lobby_start_requested)
+	Game.instance.players_updated.connect(_sincronizar_jugadores_lobby)
+	Game.instance.player_updated.connect(_on_lobby_player_updated)
+	_sincronizar_jugadores_lobby()
+	if multiplayer.is_server():
+		Game.instance.refresh_role_settings()  # limpia roles de la partida anterior
+
+
+func _on_lobby_player_updated(_id: int) -> void:
+	_sincronizar_jugadores_lobby()
+
+
+## Crea un Player por jugador conectado y borra a los que se fueron.
+func _sincronizar_jugadores_lobby() -> void:
+	if Game.instance.match_started or not is_inside_tree():
+		return
+	var ids: Array[int] = []
+	for i: int in Game.instance.players.size():
+		var data: Statics.PlayerData = Game.instance.players[i]
+		ids.append(data.id)
+		var jugador: Player = players.get_node_or_null(str(data.id)) as Player
+		if jugador == null:
+			jugador = player_scene.instantiate() as Player
+			jugador.name = str(data.id)
+			players.add_child(jugador)
+			jugador.global_position = _posicion_spawn_lobby(i)
+		jugador.setup_lobby(data, i)
+	for hijo: Node in players.get_children():
+		if not ids.has(String(hijo.name).to_int()) and not hijo.is_queued_for_deletion():
+			hijo.queue_free()
+
+
+func _posicion_spawn_lobby(indice: int) -> Vector3:
+	# Opcional: crea Lobby/LobbySpawnPoints con Marker3D hijos para elegir los puntos.
+	var marcadores: Node = get_node_or_null("Lobby/LobbySpawnPoints")
+	if marcadores != null and marcadores.get_child_count() > 0:
+		var marcador: Node3D = marcadores.get_child(indice % marcadores.get_child_count()) as Node3D
+		if marcador != null:
+			return marcador.global_position
+	var piso: MeshInstance3D = get_node_or_null("Lobby/MeshFloor") as MeshInstance3D
+	if piso == null:
+		return Vector3.ZERO
+	var caja: AABB = piso.global_transform * piso.get_aabb()
+	var centro: Vector3 = Vector3(caja.get_center().x, caja.end.y, caja.get_center().z)
+	var angulo: float = TAU * float(indice) / float(Statics.MAX_CLIENTS + 1)
+	return centro + Vector3(cos(angulo), 0.0, sin(angulo)) * 1.5 \
+		+ Vector3.UP * (SPAWN_CAPSULE_HEIGHT * 0.5 + 0.1)
+
+
+## Lobby/MeshFloor no tiene colisión: se crea una caja delgada bajo el piso.
+func _asegurar_piso_lobby() -> void:
+	var piso: MeshInstance3D = get_node_or_null("Lobby/MeshFloor") as MeshInstance3D
+	if piso == null or not piso.find_children("*", "CollisionShape3D", true, false).is_empty():
+		return
+	var caja: AABB = piso.global_transform * piso.get_aabb()
+	var cuerpo: StaticBody3D = StaticBody3D.new()
+	cuerpo.name = "LobbyFloorCollision"
+	add_child(cuerpo)
+	cuerpo.global_position = Vector3(caja.get_center().x, caja.end.y - 0.1, caja.get_center().z)
+	var forma: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(caja.size.x, 0.2, caja.size.z)
+	forma.shape = box
+	cuerpo.add_child(forma)
+
+
+func _on_lobby_start_requested() -> void:
+	if not multiplayer.is_server() or Game.instance.match_started or not LobbyHud.puede_iniciar():
+		return
+	var manager_id: int = Game.instance.choose_manager() if Game.instance.use_roles else 0
+	if Game.instance.use_roles and manager_id == 0:
+		return
+	_comenzar_partida.rpc(manager_id)
+
+
+@rpc("authority", "call_local", "reliable")
+func _comenzar_partida(manager_id: int) -> void:
+	if Game.instance.use_roles and not Game.instance.apply_match_roles(manager_id):
+		return
+	Game.instance.match_started = true
+	Game.instance.match_winner = Statics.Role.NONE
+	for data: Statics.PlayerData in Game.instance.players:
+		data.vote = false
+	# Misma escena: ahora _ready() entra en modo partida.
+	get_tree().change_scene_to_packed(Game.instance.main_scene)
+	
+func _reproducir_musica(stream: AudioStream) -> void:
+	if stream == null:
+		return
+	# Loop por código, así no depende de la configuración de importación.
+	if stream is AudioStreamMP3:
+		(stream as AudioStreamMP3).loop = true
+	elif stream is AudioStreamOggVorbis:
+		(stream as AudioStreamOggVorbis).loop = true
+	_music_player = AudioStreamPlayer.new()
+	_music_player.name = "Music"
+	_music_player.stream = stream
+	_music_player.volume_db = -40.0
+	# ALWAYS: sigue sonando aunque Office quede deshabilitado en la pantalla de resultado.
+	_music_player.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_music_player)
+	_music_player.play()
+	# Fade-in corto para que no parta de golpe.
+	_music_player.create_tween().tween_property(_music_player, "volume_db", music_volume_db, 1.0)
+
+
+## CSGBox3D cuya raíz CSG tiene colisión (murallas, tabiques, etc.).
+## Las restas (ventanas, operation SUBTRACTION) no cuentan como sólido.
+func _recolectar_cajas_solidas() -> Array[CSGBox3D]:
+	var cajas: Array[CSGBox3D] = []
+	for nodo: Node in find_children("*", "CSGBox3D", true, false):
+		var caja: CSGBox3D = nodo as CSGBox3D
+		if caja.operation != CSGShape3D.OPERATION_UNION or not caja.is_visible_in_tree():
+			continue
+		var raiz: CSGShape3D = caja
+		while raiz.get_parent() is CSGShape3D:
+			raiz = raiz.get_parent() as CSGShape3D
+		if raiz.use_collision:
+			cajas.append(caja)
+	return cajas
+
+
+## ¿La cápsula (centro, radio, media altura) se mete en la caja? Se evalúa en el
+## espacio local de la caja, así funciona aunque esté rotada o escalada.
+func _dentro_de_caja(caja: CSGBox3D, centro: Vector3, radio: float, media_altura: float) -> bool:
+	var local: Vector3 = caja.global_transform.affine_inverse() * centro
+	var escala: Vector3 = caja.global_basis.get_scale()
+	var mitad: Vector3 = caja.size * 0.5
+	return absf(local.x) < mitad.x + radio / escala.x \
+		and absf(local.y) < mitad.y + media_altura / escala.y \
+		and absf(local.z) < mitad.z + radio / escala.z

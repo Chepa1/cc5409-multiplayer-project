@@ -25,6 +25,8 @@ func _ready() -> void:
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tween.tween_property(backdrop, "color", Color(0.0, 0.0, 0.0, 0.45), 0.3) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	back_button.text = "Volver al lobby" 
 
 func _on_back_button_pressed() -> void:
-	Lobby.instance.go_to_menu()
+	back_button.disabled = true
+	Lobby.instance.go_to_lobby.rpc()

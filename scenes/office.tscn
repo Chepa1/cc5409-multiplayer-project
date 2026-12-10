@@ -163,6 +163,8 @@ center_offset = Vector3(0, 0, -5)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.587547, 0, 0)
 script = ExtResource("1_k578b")
 player_scene = ExtResource("2_07d2k")
+npc_reseat_interval = 20.0
+music_volume_db = null
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1257521989]
 transform = Transform3D(-0.8660254, -0.43301278, 0.25, 0, 0.49999997, 0.86602545, -0.50000006, 0.75, -0.43301266, 0, 0, 0)
@@ -217,7 +219,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 1, 0)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.98462, 0, -11.191517)
 
 [node name="Timer" type="Timer" parent="ShovelRespawnPoints" unique_id=1076434595]
-wait_time = 15.0
+wait_time = 25.0
 autostart = true
 
 [node name="OfficeModule" type="Node3D" parent="." unique_id=1108611227]
@@ -3550,78 +3552,80 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.121967, 0.71985674, 14.275
 [node name="Vase_Curved_Yellow" parent="." unique_id=1597915393 instance=ExtResource("46_aqhjm")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.104078, 0.7032648, 11.957084)
 
-[node name="MeshFloor" type="MeshInstance3D" parent="." unique_id=1170248006]
+[node name="Lobby" type="Node3D" parent="." unique_id=1722795166]
 transform = Transform3D(-2.1855694e-08, 0, 0.5, 0, 0.5, 0, -0.5, 0, -2.1855694e-08, 17.768417, -0.01906395, -22.783422)
+
+[node name="MeshFloor" type="MeshInstance3D" parent="Lobby" unique_id=1170248006]
 material_override = SubResource("StandardMaterial3D_g4v7s")
 mesh = SubResource("PlaneMesh_12wqr")
 skin = SubResource("Skin_3gngh")
 skeleton = NodePath("RoomDivider_North_Back")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="MeshFloor" unique_id=284429416]
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Lobby/MeshFloor" unique_id=284429416]
 transform = Transform3D(2, 0, 0, 0, 2.4, 0, 0, 0, 2, -7.4597588, 0.033839703, -5.242659)
 material_override = SubResource("StandardMaterial3D_f1ywt")
 mesh = SubResource("PlaneMesh_dwro1")
 surface_material_override/0 = SubResource("ShaderMaterial_8se71")
 
-[node name="RoomDivider_North_Back" type="CSGBox3D" parent="MeshFloor" unique_id=2092650826]
+[node name="RoomDivider_North_Back" type="CSGBox3D" parent="Lobby/MeshFloor" unique_id=2092650826]
 transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 1.1649971, 3.038128, -14.062927)
 material_override = SubResource("StandardMaterial3D_7i2nt")
 use_collision = true
 size = Vector3(13.7977295, 3, 0.3)
 
-[node name="RoomDivider_North_Back2" type="CSGBox3D" parent="MeshFloor" unique_id=1722279890]
+[node name="RoomDivider_North_Back2" type="CSGBox3D" parent="Lobby/MeshFloor" unique_id=1722279890]
 transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 1.1649971, 3.038128, 4.8464527)
 material_override = SubResource("StandardMaterial3D_7i2nt")
 use_collision = true
 size = Vector3(13.7977295, 3, 0.3)
 
-[node name="RoomDivider_North_Back3" type="CSGBox3D" parent="MeshFloor" unique_id=1571458307]
+[node name="RoomDivider_North_Back3" type="CSGBox3D" parent="Lobby/MeshFloor" unique_id=1571458307]
 transform = Transform3D(-0.016683472, 0, 1.9999304, 0, 2, 0, -1.9999304, 0, -0.016683472, 14.4794655, 3.038128, -4.752408)
 material_override = SubResource("StandardMaterial3D_7i2nt")
 use_collision = true
 size = Vector3(9.786545, 3, 0.3)
 
-[node name="MeshInstance3D2" type="MeshInstance3D" parent="MeshFloor" unique_id=996182838]
+[node name="MeshInstance3D2" type="MeshInstance3D" parent="Lobby/MeshFloor" unique_id=996182838]
 transform = Transform3D(2, 0, 0, 0, 2.4, 0, 0, 0, 2, 1.118824, 0.033839703, -5.111656)
 material_override = SubResource("StandardMaterial3D_f1ywt")
 mesh = SubResource("PlaneMesh_dwro1")
 surface_material_override/0 = SubResource("ShaderMaterial_8se71")
 
-[node name="MeshInstance3D3" type="MeshInstance3D" parent="MeshFloor" unique_id=1399889653]
+[node name="MeshInstance3D3" type="MeshInstance3D" parent="Lobby/MeshFloor" unique_id=1399889653]
 transform = Transform3D(1.9996747, -0.0218946, 0.03111338, 0.01853739, 2.3997924, -0.01866943, -0.03094036, 0.022745753, 1.9996707, 9.011406, 0.033839703, -5.1116557)
 material_override = SubResource("StandardMaterial3D_f1ywt")
 mesh = SubResource("PlaneMesh_dwro1")
 surface_material_override/0 = SubResource("ShaderMaterial_8se71")
 
-[node name="DeskSet_05" parent="." unique_id=1556627924 instance=ExtResource("21_deskset")]
-transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 12.334425, -0.09930806, -26.350822)
+[node name="DeskSet_05" parent="Lobby" unique_id=1556627924 instance=ExtResource("21_deskset")]
+transform = Transform3D(-6.9938224e-08, 0, -1.6, 0, 1.6, 0, 1.6, 0, -6.9938224e-08, 7.1348, -0.16048822, -10.867985)
 
-[node name="DeskSet_06" parent="." unique_id=1342818972 instance=ExtResource("21_deskset")]
-transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 12.334425, -0.09930806, -22.046362)
+[node name="DeskSet_06" parent="Lobby" unique_id=1342818972 instance=ExtResource("21_deskset")]
+transform = Transform3D(-6.9938224e-08, 0, -1.6, 0, 1.6, 0, 1.6, 0, -6.9938224e-08, -1.4741211, -0.16048822, -10.867985)
 
-[node name="DeskSet_07" parent="." unique_id=1769883166 instance=ExtResource("21_deskset")]
-transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 12.334425, -0.09930806, -17.764832)
+[node name="DeskSet_07" parent="Lobby" unique_id=1769883166 instance=ExtResource("21_deskset")]
+transform = Transform3D(-6.9938224e-08, 0, -1.6, 0, 1.6, 0, 1.6, 0, -6.9938224e-08, -10.037182, -0.16048822, -10.867985)
 
-[node name="WaterCooler_D" parent="." unique_id=1683154742 instance=ExtResource("18_cooler")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 12.881922, 0, -20.241116)
+[node name="WaterCooler_D" parent="Lobby" unique_id=1683154742 instance=ExtResource("18_cooler")]
+transform = Transform3D(8.742278e-08, 0, 2, 0, 2, 0, -2, 0, 8.742278e-08, -5.084614, 0.0381279, -9.772991)
 
-[node name="PlantPotLargeC10" parent="." unique_id=777943138 instance=ExtResource("12_t1nwb")]
-transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 12.98192, 0, -21.041115)
+[node name="PlantPotLargeC10" parent="Lobby" unique_id=777943138 instance=ExtResource("12_t1nwb")]
+transform = Transform3D(-1.7484555e-07, 0, -4, 0, 4, 0, 4, 0, -1.7484555e-07, -3.4846153, 0.0381279, -9.572994)
 
-[node name="PlantTypeA" parent="PlantPotLargeC10" unique_id=1380889556 instance=ExtResource("13_uwvu6")]
+[node name="PlantTypeA" parent="Lobby/PlantPotLargeC10" unique_id=1380889556 instance=ExtResource("13_uwvu6")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.24730957, 2.3841858e-07)
 
-[node name="WaterCooler_D2" parent="." unique_id=295090073 instance=ExtResource("18_cooler")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 12.881922, 0, -24.52104)
+[node name="WaterCooler_D2" parent="Lobby" unique_id=295090073 instance=ExtResource("18_cooler")]
+transform = Transform3D(8.742278e-08, 0, 2, 0, 2, 0, -2, 0, 8.742278e-08, 3.475235, 0.0381279, -9.772991)
 
-[node name="PlantPotLargeC11" parent="." unique_id=1783838831 instance=ExtResource("12_t1nwb")]
-transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 12.98192, 0, -25.32104)
+[node name="PlantPotLargeC11" parent="Lobby" unique_id=1783838831 instance=ExtResource("12_t1nwb")]
+transform = Transform3D(-1.7484555e-07, 0, -4, 0, 4, 0, 4, 0, -1.7484555e-07, 5.0752335, 0.0381279, -9.572994)
 
-[node name="PlantTypeA" parent="PlantPotLargeC11" unique_id=595936802 instance=ExtResource("13_uwvu6")]
+[node name="PlantTypeA" parent="Lobby/PlantPotLargeC11" unique_id=595936802 instance=ExtResource("13_uwvu6")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.24730957, 2.3841858e-07)
 
-[node name="Ceiling" type="CSGBox3D" parent="." unique_id=510473728]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.3999195, 2.9783125, -23.405914)
+[node name="Ceiling" type="CSGBox3D" parent="Lobby" unique_id=510473728]
+transform = Transform3D(-8.742278e-08, 0, -2, 0, 2, 0, 2, 0, -8.742278e-08, 1.2449837, 5.994753, -4.7369957)
 material_override = SubResource("StandardMaterial3D_3hjlj")
 gi_mode = 2
 gi_lightmap_texel_scale = 0.6035
@@ -3629,37 +3633,37 @@ use_collision = true
 size = Vector3(9.630615, 0.107666016, 14.108459)
 material = SubResource("StandardMaterial3D_8se71")
 
-[node name="FloorLamp_01" parent="." unique_id=1283018618 instance=ExtResource("22_floor_lamp")]
-transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 19.073668, 0, -17.525484)
+[node name="FloorLamp_01" parent="Lobby" unique_id=1283018618 instance=ExtResource("22_floor_lamp")]
+transform = Transform3D(-1.3113416e-07, 0, -3, 0, 3, 0, 3, 0, -1.3113416e-07, -10.515877, 0.0381279, 2.6105003)
 
-[node name="LampGlow" type="OmniLight3D" parent="FloorLamp_01" unique_id=1402821590]
+[node name="LampGlow" type="OmniLight3D" parent="Lobby/FloorLamp_01" unique_id=1402821590]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
 light_color = Color(1, 0.82, 0.52, 1)
 light_energy = 5.827
 omni_range = 2.6
 
-[node name="FloorLamp_02" parent="." unique_id=1012984112 instance=ExtResource("22_floor_lamp")]
-transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 19.073668, 0, -29.032122)
+[node name="FloorLamp_02" parent="Lobby" unique_id=1012984112 instance=ExtResource("22_floor_lamp")]
+transform = Transform3D(-1.3113416e-07, 0, -3, 0, 3, 0, 3, 0, -1.3113416e-07, 12.497398, 0.0381279, 2.6105003)
 
-[node name="LampGlow" type="OmniLight3D" parent="FloorLamp_02" unique_id=1281595831]
+[node name="LampGlow" type="OmniLight3D" parent="Lobby/FloorLamp_02" unique_id=1281595831]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
 light_color = Color(1, 0.82, 0.52, 1)
 light_energy = 5.827
 omni_range = 2.6
 
-[node name="FloorLamp_03" parent="." unique_id=1094913964 instance=ExtResource("22_floor_lamp")]
-transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 11.631187, 0, -17.270763)
+[node name="FloorLamp_03" parent="Lobby" unique_id=1094913964 instance=ExtResource("22_floor_lamp")]
+transform = Transform3D(-1.3113416e-07, 0, -3, 0, 3, 0, 3, 0, -1.3113416e-07, -11.025318, 0.0381279, -12.27446)
 
-[node name="LampGlow" type="OmniLight3D" parent="FloorLamp_03" unique_id=327471446]
+[node name="LampGlow" type="OmniLight3D" parent="Lobby/FloorLamp_03" unique_id=327471446]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
 light_color = Color(1, 0.82, 0.52, 1)
 light_energy = 5.827
 omni_range = 2.6
 
-[node name="FloorLamp_04" parent="." unique_id=825068741 instance=ExtResource("22_floor_lamp")]
-transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 11.772689, 0, -29.088934)
+[node name="FloorLamp_04" parent="Lobby" unique_id=825068741 instance=ExtResource("22_floor_lamp")]
+transform = Transform3D(-1.3113416e-07, 0, -3, 0, 3, 0, 3, 0, -1.3113416e-07, 12.611023, 0.0381279, -11.991457)
 
-[node name="LampGlow" type="OmniLight3D" parent="FloorLamp_04" unique_id=1057467028]
+[node name="LampGlow" type="OmniLight3D" parent="Lobby/FloorLamp_04" unique_id=1057467028]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
 light_color = Color(1, 0.82, 0.52, 1)
 light_energy = 5.827
