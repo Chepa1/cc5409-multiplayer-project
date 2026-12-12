@@ -11,10 +11,12 @@ var _azar: CheckBox
 var _selector: OptionButton
 var _iniciar: Button
 var _estado: Label
+var _tutorial_mode: bool = false
 
 
 func _ready() -> void:
 	layer = 10
+	_tutorial_mode = Game.instance.tutorial_mode
 	_construir_ui()
 	Game.instance.players_updated.connect(refrescar)
 	Game.instance.player_updated.connect(_on_player_updated)
@@ -32,6 +34,9 @@ static func puede_iniciar() -> bool:
 
 
 func refrescar() -> void:
+	if _tutorial_mode:
+		return
+
 	var game: Game = Game.instance
 	for hijo: Node in _lista.get_children():
 		_lista.remove_child(hijo)
@@ -71,7 +76,7 @@ func _construir_ui() -> void:
 	panel.anchor_right = 1.0
 	panel.offset_left = -336.0
 	panel.offset_right = -16.0
-	panel.offset_top = 16.0
+	panel.offset_top = 120.0 if _tutorial_mode else 16.0
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	add_child(panel)
 
@@ -85,9 +90,35 @@ func _construir_ui() -> void:
 	margen.add_child(caja)
 
 	var titulo: Label = Label.new()
-	titulo.text = "Lobby"
+	titulo.text = "Tutorial" if _tutorial_mode else "Lobby"
 	titulo.add_theme_font_size_override("font_size", 24)
 	caja.add_child(titulo)
+
+	if _tutorial_mode:
+		var jugador_tutorial: Statics.PlayerData = Game.instance.get_current_player()
+		if jugador_tutorial == null:
+			push_error("No se encontró el jugador del tutorial.")
+			return
+		titulo.text = "Tutorial: " + Statics.get_role_name(jugador_tutorial.role)
+
+		var instrucciones: RichTextLabel = RichTextLabel.new()
+		instrucciones.bbcode_enabled = true
+		instrucciones.fit_content = true
+		instrucciones.scroll_active = false
+		instrucciones.text = "[b]W, A, S, D:[/b] moverse\n[b]Mouse:[/b] mirar alrededor\n[b]Espacio:[/b] saltar\n[b]C:[/b] sentarse o levantarse cerca de una silla\n[b]E:[/b] interactuar con objetos\n[b]Esc:[/b] liberar el mouse para usar los botones\n[b]V:[/b] cambiar perspectiva · [b]R:[/b] cambiar rol · [b]M:[/b] volver al menú"
+		match jugador_tutorial.role:
+			Statics.Role.EMPLOYEE:
+				instrucciones.text += "\n[b]Empleado/a:[/b] Mantén E junto a la pala para completar el objetivo y ganar el ascenso. Puedes sentarte. en los escritorios y fingir ser un NPC para que no te descubran, pero recuerda que si pasas mucho tiempo sentado tu concentración bajará y alertarás al supervisor."
+			Statics.Role.MANAGER:
+				instrucciones.text += "\n[b]Clic izquierdo:[/b] lanzar cartas de despido. [b]Recargar:[/b] ve a tu oficina al medio del mapa e interactúa con los papeles para timbrarlos"
+			_:
+				push_error("El jugador del tutorial no tiene un rol válido.")
+				return
+		instrucciones.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		instrucciones.add_theme_font_size_override("normal_font_size", 16)
+		instrucciones.add_theme_font_size_override("bold_font_size", 17)
+		caja.add_child(instrucciones)
+		return
 
 	_lista = VBoxContainer.new()
 	caja.add_child(_lista)
@@ -123,6 +154,29 @@ func _construir_ui() -> void:
 	ayuda.add_theme_font_size_override("font_size", 12)
 	ayuda.modulate = Color(1.0, 1.0, 1.0, 0.7)
 	caja.add_child(ayuda)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _tutorial_mode or not event is InputEventKey:
+		return
+	var key_event: InputEventKey = event as InputEventKey
+	if not key_event.pressed or key_event.echo:
+		return
+	match key_event.keycode:
+		KEY_R:
+			get_viewport().set_input_as_handled()
+			_cambiar_rol()
+		KEY_M:
+			get_viewport().set_input_as_handled()
+			_volver_al_menu()
+
+
+func _cambiar_rol() -> void:
+	Lobby.instance.call_deferred("go_to_tutorial")
+
+
+func _volver_al_menu() -> void:
+	Lobby.instance.call_deferred("go_to_menu")
 
 
 func _on_player_updated(_id: int) -> void:

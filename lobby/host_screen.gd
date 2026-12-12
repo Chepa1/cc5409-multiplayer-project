@@ -32,4 +32,5 @@ func _host() -> void:
 	Debug.add_to_window_title("Server")
 	Game.instance.update_player_id()
 	Game.instance.match_started = false
+	Game.instance.tutorial_mode = false
 	get_tree().change_scene_to_packed(Game.instance.main_scene)

@@ -132,6 +132,8 @@ static var _sonido_paso_generado: AudioStreamWAV = null
 var _pasos_player: AudioStreamPlayer3D = null
 var _pasos_ultima_pos: Vector3 = Vector3.ZERO
 var _pasos_recorrido: float = 0.0
+var _tutorial_front_camera: bool = false
+var _first_person_camera_transform: Transform3D
 
 
 func _ready() -> void:
@@ -150,6 +152,7 @@ func _ready() -> void:
 	label_position_original = label_3d.position
 	visual_scale_original = visual_root.scale
 	visual_position_original = visual_root.position
+	_first_person_camera_transform = camera_3d.transform
 	configurar_boton_disparo()
 
 
@@ -340,9 +343,18 @@ func _liberar_silla() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_multiplayer_authority():
 		return
+	if event is InputEventKey:
+		var key_event: InputEventKey = event as InputEventKey
+		if Game.instance.tutorial_mode and key_event.pressed and not key_event.echo \
+			and key_event.keycode == KEY_V:
+			toggle_tutorial_camera()
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var mouse_event: InputEventMouseMotion = event as InputEventMouseMotion
 		head.rotate_y(-mouse_event.relative.x * mouse_sensitivity)
+		if _tutorial_front_camera:
+			visual_root.rotation.y = head.rotation.y
 		camera_3d.rotate_x(-mouse_event.relative.y * mouse_sensitivity)
 		camera_3d.rotation.x = clamp(
 			camera_3d.rotation.x,
@@ -358,6 +370,20 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.is_pressed():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		return
+
+
+func toggle_tutorial_camera() -> void:
+	if not Game.instance.tutorial_mode or not is_multiplayer_authority():
+		return
+	_tutorial_front_camera = not _tutorial_front_camera
+	if _tutorial_front_camera:
+		visual_root.visible = true
+		visual_root.rotation.y = head.rotation.y
+		camera_3d.position = Vector3(0.0, 1.4, -2.5)
+		camera_3d.rotation = Vector3(deg_to_rad(-8.0), PI, 0.0)
+	else:
+		camera_3d.transform = _first_person_camera_transform
+		visual_root.visible = false
 
 
 func setup(player_data: Statics.PlayerData) -> void:
@@ -378,9 +404,9 @@ func setup(player_data: Statics.PlayerData) -> void:
 	role_label.text = ""
 	match player_data.role:
 		Statics.Role.EMPLOYEE:
-			role_label.text = "Eres un empleado!"
+			role_label.text = "No dejes que tu jefe te vea! Encuentra la pala y gana ese ascenso."
 		Statics.Role.MANAGER:
-			role_label.text = "Eres la jefatura!"
+			role_label.text = "Tus empleados se están saltando el trabajo ¡Atrápalos!"
 	role_notice_timer.stop()
 	role_hud.visible = is_multiplayer_authority() and Game.instance.use_roles and not role_label.text.is_empty()
 	if role_hud.visible:

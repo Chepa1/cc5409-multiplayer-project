@@ -1,0 +1,40 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://lobby/lobby_screen.tscn" id="1_lobby"]
+[ext_resource type="Script" path="res://lobby/tutorial_screen.gd" id="2_tutorial"]
+
+[node name="TutorialScreen" instance=ExtResource("1_lobby")]
+script = ExtResource("2_tutorial")
+
+[node name="Label" parent="MarginContainer2/VBoxContainer/Panel" index="0"]
+text = "Tutorial"
+
+[node name="MarginContainer2_VBoxContainer_MarginContainer_Panel#PanelContainer" parent="MarginContainer2/VBoxContainer/MarginContainer/Control" index="0"]
+custom_minimum_size = Vector2(629, 250)
+offset_left = -314.0
+offset_right = 315.0
+offset_bottom = 250.0
+
+[node name="TutorialMargin" type="MarginContainer" parent="MarginContainer2/VBoxContainer/MarginContainer/Control/MarginContainer2_VBoxContainer_MarginContainer_Panel#PanelContainer" index="0"]
+layout_mode = 2
+theme_type_variation = &"Tight"
+
+[node name="TutorialChoices" type="VBoxContainer" parent="MarginContainer2/VBoxContainer/MarginContainer/Control/MarginContainer2_VBoxContainer_MarginContainer_Panel#PanelContainer/TutorialMargin" index="0"]
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+
+[node name="Instruction" type="Label" parent="MarginContainer2/VBoxContainer/MarginContainer/Control/MarginContainer2_VBoxContainer_MarginContainer_Panel#PanelContainer/TutorialMargin/TutorialChoices" index="0"]
+layout_mode = 2
+text = "Elige qué mecánicas quieres probar:"
+horizontal_alignment = 1
+
+[node name="EmployeeButton" type="Button" parent="MarginContainer2/VBoxContainer/MarginContainer/Control/MarginContainer2_VBoxContainer_MarginContainer_Panel#PanelContainer/TutorialMargin/TutorialChoices" index="1"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Probar como empleado/a"
+
+[node name="ManagerButton" type="Button" parent="MarginContainer2/VBoxContainer/MarginContainer/Control/MarginContainer2_VBoxContainer_MarginContainer_Panel#PanelContainer/TutorialMargin/TutorialChoices" index="2"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Probar como jefatura"

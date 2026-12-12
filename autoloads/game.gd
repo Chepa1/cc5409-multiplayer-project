@@ -20,6 +20,7 @@ var match_winner: Statics.Role = Statics.Role.NONE
 var random_manager: bool = true
 var selected_manager_id: int = 0
 var match_started: bool = false   
+var tutorial_mode: bool = false
 var change_window_scale : bool = true :
 	set(value):
 		var last_value: bool = change_window_scale
@@ -230,4 +231,5 @@ func _handle_node_added(node: Node) -> void:
 	if node.get_parent() == get_window():
 		# Scene has been changed
 		change_window_scale = node is MainMenu or node is LobbyHostScreen or \
-			node is LobbyJoinScreen or node is LobbyWaitingScreen or node is Credits
+			node is LobbyJoinScreen or node is LobbyWaitingScreen or \
+			node is LobbyTutorialScreen or node is Credits

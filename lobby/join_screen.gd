@@ -51,6 +51,7 @@ func _handle_connected_to_server() -> void:
 	get_tree().paused = false
 	Game.instance.add_player(Statics.PlayerData.new(multiplayer.get_unique_id(), player_name.text))
 	Game.instance.match_started = false
+	Game.instance.tutorial_mode = false
 	get_tree().change_scene_to_packed(Game.instance.main_scene)
 
 

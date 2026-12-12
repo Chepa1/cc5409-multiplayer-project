@@ -77,10 +77,10 @@ func _check_role_hud() -> void:
 	var local_data: Statics.PlayerData = Statics.PlayerData.new(multiplayer.get_unique_id(), "Local", 0, Statics.Role.EMPLOYEE)
 	local_player.setup(local_data)
 	check(local_player.role_hud.visible, "Local player sees their HUD")
-	check(local_player.role_label.text == "Eres un empleado!", "Employee message is shown")
+	check(local_player.role_label.text == "No dejes que tu jefe te vea! Encuentra la pala y gana ese ascenso.", "Employee message is shown")
 	local_data.role = Statics.Role.MANAGER
 	local_player.setup(local_data)
-	check(local_player.role_label.text == "Eres la jefatura!", "Manager message is shown")
+	check(local_player.role_label.text == "Tus empleados se están saltando el trabajo ¡Atrápalos!", "Manager message is shown")
 	remote_player.setup(Statics.PlayerData.new(99, "Remote", 1, Statics.Role.MANAGER))
 	check(not remote_player.role_hud.visible, "Remote players never show a HUD")
 	Game.instance.use_roles = false
@@ -92,6 +92,26 @@ func _check_role_hud() -> void:
 	check(not local_player.role_hud.visible, "Unassigned players do not show a misleading role")
 	local_data.role = Statics.Role.EMPLOYEE
 	local_player.setup(local_data)
+	var first_person_transform: Transform3D = local_player.camera_3d.transform
+	local_player.toggle_tutorial_camera()
+	check(
+		local_player.camera_3d.transform == first_person_transform,
+		"Camera perspective does not change outside the tutorial"
+	)
+	Game.instance.tutorial_mode = true
+	local_player.toggle_tutorial_camera()
+	check(local_player.visual_root.visible, "Tutorial front camera shows the local player")
+	check(
+		local_player.camera_3d.position == Vector3(0.0, 1.4, -2.5),
+		"Tutorial front camera moves in front of the player"
+	)
+	local_player.toggle_tutorial_camera()
+	check(
+		not local_player.visual_root.visible
+		and local_player.camera_3d.transform == first_person_transform,
+		"Tutorial camera toggle restores first-person view"
+	)
+	Game.instance.tutorial_mode = false
 	check(local_player.role_notice_timer.wait_time == 3.0, "Role notice lasts 3 seconds")
 	# Exercise the real timeout quickly, without running movement or network sync.
 	local_player.set_physics_process(false)

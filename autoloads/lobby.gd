@@ -106,6 +106,26 @@ func go_to_menu() -> void:
 	reset()
 
 
+func go_to_tutorial() -> void:
+	reset()
+	get_tree().change_scene_to_file("res://lobby/tutorial_screen.tscn")
+
+
+func start_tutorial(role: Statics.Role) -> void:
+	if role != Statics.Role.EMPLOYEE and role != Statics.Role.MANAGER:
+		push_error("El tutorial requiere elegir Jefatura o Empleado/a.")
+		return
+
+	reset()
+	Game.instance.tutorial_mode = true
+	Game.instance.match_started = true
+	Game.instance.random_manager = false
+	var player_id: int = multiplayer.get_unique_id()
+	Game.instance.selected_manager_id = player_id if role == Statics.Role.MANAGER else 0
+	Game.instance.add_player(Statics.PlayerData.new(player_id, "Jugador", 0))
+	get_tree().change_scene_to_packed(Game.instance.main_scene)
+
+
 func go_to_host() -> void:
 	get_tree().change_scene_to_file("res://lobby/host_screen.tscn")
 	_skip_server_disconnect_action = true
@@ -141,3 +161,4 @@ func reset() -> void:
 	Debug.reset_window_title()
 	Game.instance.update_player_id()
 	Game.instance.match_started = false
+	Game.instance.tutorial_mode = false

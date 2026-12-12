@@ -43,6 +43,7 @@ var _spawn_ids: PackedInt32Array = PackedInt32Array()
 var _spawn_positions: PackedVector3Array = PackedVector3Array()
 var _cajas_solidas: Array[CSGBox3D] = []
 var _lobby_hud: LobbyHud = null
+var _shovel_countdown_label: Label = null
 
 
 # Called when the node enters the scene tree for the first time.
@@ -71,10 +72,27 @@ func _ready() -> void:
 			player_inst.global_position = spawn_points.get_child(i).global_position
 		if multiplayer.is_server() and player_data.role == Statics.Role.EMPLOYEE:
 			player_inst.player_marked.connect(_check_manager_win, CONNECT_DEFERRED)
+	if Game.instance.tutorial_mode:
+		_lobby_hud = LobbyHud.new()
+		_lobby_hud.name = "TutorialHUD"
+		add_child(_lobby_hud)
 	shovel.employee_objective_completed.connect(_finish_match.bind(Statics.Role.EMPLOYEE))
 	_setup_shovel_respawn()
+	_setup_shovel_countdown()
 	_setup_npcs()
 	_setup_random_spawns()
+
+
+func _process(_delta: float) -> void:
+	if _shovel_countdown_label == null or Engine.is_editor_hint():
+		return
+	var seconds_left: float = shovel_timer.time_left
+	var countdown_active: bool = not shovel_timer.is_stopped() \
+		and seconds_left > 0.0 and seconds_left <= 10.0
+	_shovel_countdown_label.visible = countdown_active
+	if countdown_active:
+		_shovel_countdown_label.text = "La pala cambia de posición en: %d s" % int(ceil(seconds_left))
+
 
 func _tint_manager_office_walls() -> void:
 	var material := StandardMaterial3D.new()
@@ -208,12 +226,35 @@ func _setup_shovel_respawn() -> void:
 	# La pala parte en el primer punto (Point1).
 	_move_shovel_to(0)
 	shovel_timer.timeout.connect(_on_shovel_timer_timeout)
-	# Solo el servidor decide cuándo y adónde se mueve la pala.
-	if multiplayer.is_server():
-		if shovel_timer.is_stopped():
-			shovel_timer.start()
-	else:
-		shovel_timer.stop()
+
+
+func _setup_shovel_countdown() -> void:
+	if _shovel_points.size() < 2:
+		return
+
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.name = "ShovelCountdownHUD"
+	layer.layer = 20
+	add_child(layer)
+
+	_shovel_countdown_label = Label.new()
+	_shovel_countdown_label.name = "ShovelCountdown"
+	_shovel_countdown_label.anchor_left = 0.5
+	_shovel_countdown_label.anchor_right = 0.5
+	_shovel_countdown_label.offset_left = -250.0
+	_shovel_countdown_label.offset_right = 250.0
+	_shovel_countdown_label.offset_top = 104.0
+	_shovel_countdown_label.offset_bottom = 144.0
+	_shovel_countdown_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_shovel_countdown_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_shovel_countdown_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_shovel_countdown_label.add_theme_font_size_override("font_size", 20)
+	_shovel_countdown_label.add_theme_color_override("font_color", Color.WHITE)
+	_shovel_countdown_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_shovel_countdown_label.add_theme_constant_override("outline_size", 4)
+	_shovel_countdown_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shovel_countdown_label.hide()
+	layer.add_child(_shovel_countdown_label)
 
 
 func _on_shovel_timer_timeout() -> void:
@@ -405,6 +446,7 @@ func _move_shovel_to(index: int) -> void:
 	_current_shovel_point = index
 	shovel.global_position = _shovel_points[index].global_position
 	shovel.reset_progress()
+	shovel_timer.start()
 
 
 func _check_manager_win() -> void:
